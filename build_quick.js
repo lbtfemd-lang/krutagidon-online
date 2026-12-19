@@ -14,10 +14,8 @@ if (bootIdx < 0) throw new Error('boot() not found in client.js')
 const clientNoBoot = client.slice(0, bootIdx).trimEnd() + '\n'
 
 let eng = engine
-  .replace("'use strict'\r\n", "'use strict'\nconst entropy=n=>Math.floor(Math.random()*n)\n")
-  .replace("'use strict'\n", "'use strict'\nconst entropy=n=>Math.floor(Math.random()*n)\n")
-  .replace("const {randomInt:entropy}=require('node:crypto')\r\n", '')
-  .replace("const {randomInt:entropy}=require('node:crypto')\n", '')
+  .replace(/^'use strict'\r?\n/, "'use strict'\nconst entropy=n=>Math.floor(Math.random()*n)\n")
+  .replace(/^const \{randomInt:entropy\}=require\('node:crypto'\)\r?\n/m, '')
   .replace("const db=require('./Карты/cards.json')", 'const db=' + cards.trim())
   .replace(
     'module.exports={payment,create,command,view,finish,check,targets,defs,cost,vp,gangAttacks,hit,score,runDev}',
@@ -85,6 +83,8 @@ if(match)show();else beginQuick()
 
 const tag = '<script src="client.js"></script>'
 if (!html.includes(tag)) throw new Error('Script tag not found in index.html')
-const out = html.replace(tag, '<script>\n' + clientNoBoot + adapter + '</script>')
+const scriptBody = clientNoBoot + adapter
+new (require('node:vm').Script)(scriptBody, { filename: 'Играть.html' })
+const out = html.replace(tag, '<script>\n' + scriptBody + '</script>')
 fs.writeFileSync(path.join(root, 'Играть.html'), out, 'utf8')
 console.log('Built Играть.html:', out.length, 'chars')
