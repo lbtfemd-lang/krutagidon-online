@@ -662,3 +662,125 @@ test('Секретик скрыт в общем журнале и предста
  const [g,a,b]=setup();g.bag=[26];g.tokens=1;E.hit(g,b,25,a,36006)
  const view=E.view(g,0);assert.equal(view.log.find(x=>x.k==='token').token,-1);assert.deepEqual(view.people[1].skulls,[-1])
 })
+test('Скейт → второй Скейт → фамильяр возвращает только последнему атакующему',()=>{
+ const [g,a,b,c,d]=setup(4)
+ a.hand=[36120];b.hand=[1629];c.hand=[1629];d.hand=[36427]
+ cast(g,36104);reply(g,1);reply(g,1);reply(g,1);reply(g,2)
+ const saved=JSON.parse(JSON.stringify(g))
+ assert.equal(saved.pending.prompt.to,3)
+ reply(saved,1)
+ assert(!saved.pending);assert.deepEqual(saved.people.map(x=>x.hp),[20,20,15,20])
+ assert.deepEqual(saved.log.filter(l=>l.k==='redirect').map(l=>[l.who,l.to]),[[2,3],[1,2]])
+ assert.deepEqual(saved.people.map(x=>x.discard),[[],[1629],[1629],[36427]])
+})
+test('Скейт в повторной атаке беспредела разрешает второе перенаправление',()=>{
+ const [g,a,b,c]=setup(3);a.hp=20;b.hp=16;c.hp=12;a.hand=[1629];b.hand=[1629]
+ E.runDev(g,0,{op:'mayhem',id:36401})
+ reply(g,1);reply(g,0);reply(g,1);reply(g,1)
+ assert(!g.pending);assert.deepEqual([a.hp,b.hp,c.hp],[20,16,6]);assert.deepEqual(g.events,[36401])
+})
+test('Скейт и Некроливайка удваивают урон врагу даже в чужой атаке',()=>{
+ const [g,a,b,c]=setup(3);a.double=true;b.hand=[1629];cast(g,36104)
+ reply(g,1);reply(g,1)
+ assert.equal(c.hp,10);assert.equal(a.hp,20)
+})
+test('Скейт на активного игрока не удваивает урон от его Некроливайки',()=>{
+ const [g,a,b]=setup();a.double=true;b.hand=[1629];cast(g,36104);reply(g,1)
+ assert.equal(a.hp,15)
+})
+test('Две смерти в одной атаке не оплачивают обмен приза, заработанного в той же атаке',()=>{
+ const [g,a,b,c]=setup(3);a.crew=[1711];b.hp=c.hp=4;g.bag=[32,31];g.tokens=2
+ cast(g,36112)
+ assert(!g.pending);assert.equal(a.kills,2);assert.equal(g.prize,0);assert.equal(g.legends.length,30)
+})
+test('Две отдельные атаки одной карты позволяют обменять приз за вторую смерть',()=>{
+ const [g,a,b,c]=setup(3);a.crew=[1711];b.hp=c.hp=3;g.bag=[32,31];g.tokens=2;g.legends=[1621,1629]
+ cast(g,1615);reply(g,1)
+ assert.match(g.pending.prompt.title,/главный приз/);reply(g,1)
+ assert.equal(a.kills,2);assert.equal(g.prize,2);assert.equal(a.deck[0],1629)
+})
+test('Декапитализация ждёт всех защит до раскрытия чужих рук',()=>{
+ const [g,a,b,c]=setup(3);b.hand=[1621,36106];c.hand=[1613,36106]
+ cast(g,1624);reply(g,0)
+ const v=E.view(g,0)
+ assert.equal(v.people[1].hp,20);assert(!v.log.some(l=>l.c===1621))
+ assert.equal(v.decision.playing,1624);assert.equal(v.decision.kind,'defense')
+ assert.deepEqual(v.decision.waiting,[2]);assert.equal(v.decision.options,undefined)
+ reply(g,1);assert.equal(b.hp,10);assert.equal(c.hp,23);assert(!g.log.some(l=>l.c===1613))
+})
+test('Общий бросок нунчаков · защита обоих отменяет бросок, одна защита оставляет один бросок',()=>{
+ for(const accept of [0,1]){
+  const [g,a,b,c]=setup(3);b.hand=[36120];c.hand=[36120]
+  cast(g,1623);reply(g,1)
+  assert.deepEqual(g.pending.rolls,[])
+  dice(accept?[]:[2,4],cmd=>cmd(g,2,{action:'answer',index:accept}))
+  assert.equal(g.log.filter(l=>l.k==='dice').length,1-accept)
+  assert.equal(c.hp,accept?20:14);assert.equal(b.hp,20)
+ }
+})
+test('Участники закрытого выбора видят только оставшихся игроков, ничья не выдаёт легенду',()=>{
+ const [g,a,b,c]=setup(3);for(const x of [a,b,c])x.hand=[36103,36003]
+ E.runDev(g,0,{op:'mayhem',id:1610});reply(g,0,2)
+ const v=E.view(g,2);assert.deepEqual(v.decision.waiting,[0,1]);assert.equal(v.decision.kind,'sealed')
+ assert(!v.decision.options&&!v.pending);assert.deepEqual(v.people[0].discard,[])
+ reply(g,0,1);reply(g,1,0);assert.equal(g.legends.length,30)
+ assert.deepEqual(g.people.map(x=>x.hp),[20,15,15]);assert.equal(g.log.filter(l=>l.k==='discard').length,3)
+})
+test('Запас дополнения не меняет базовую партию, повторов жетонов нет',()=>{
+ for(const n of [2,3,4,5])for(const tokens of [15,20,25,30,999]){
+  const seats=Array.from({length:n},(_,i)=>({name:'P'+i,avatar:i}))
+  const g=E.create(seats,{dlc:true,tokens})
+  assert.equal(g.tokens,tokens===999?20:tokens);assert.equal(new Set(g.bag).size,g.tokens)
+  assert(g.bag.every(x=>x>=20&&x<50));assert.equal(E.create(seats,{tokens}).tokens,n*4)
+ }
+})
+test('Скейт → Щит не переносит одноимённую карту со стола владельца Скейта',()=>{
+ const [g,a,b,c]=setup(3);b.hand=[1629];b.played=[36104];c.hand=[1639]
+ cast(g,36104);reply(g,1);reply(g,1);reply(g,1)
+ assert(!g.pending);assert.deepEqual(a.played,[36104]);assert.deepEqual(b.played,[36104])
+ assert.deepEqual(c.discard,[1639]);assert.equal(c.hp,20)
+})
+test('Игроки не видят подсказки чужого секретика. После раскрытия второй активации нет',()=>{
+ const [g,a]=setup();a.skulls=[26,33];a.deaths=2
+ assert.deepEqual(E.view(g,0).people[0].usableSecrets,[26]);assert.equal(E.view(g,1).people[0].usableSecrets,undefined)
+ send(g,0,'secret',{id:26});assert.deepEqual(E.view(g,1).people[0].skulls,[26,-1])
+ assert.deepEqual(E.view(g,0).people[0].usableSecrets,[]);assert.throws(()=>send(g,0,'secret',{id:26}))
+})
+test('Закрытые ответы на обмен жетонами не всплывают при переподключении',()=>{
+ const [g,a,b]=setup();a.skulls=[26,33];b.skulls=[35,37];a.deaths=b.deaths=2
+ E.runDev(g,0,{op:'mayhem',id:36417});reply(g,0,1)
+ const h=JSON.parse(JSON.stringify(g)),v=E.view(h,0)
+ assert.deepEqual(v.people[1].skulls,[-1,-1]);assert(!v.pending);assert.deepEqual(v.decision.waiting,[0])
+ reply(h,0,0);assert(!h.pending)
+ assert.deepEqual(h.people.flatMap(t=>t.skulls).sort(),[26,33,35,37])
+})
+test('Финальный выбор двух секретиков меняет очки и восстанавливается после сохранения',()=>{
+ const [g,a]=setup();a.hand=[36003];a.skulls=[30,40];a.deaths=2
+ send(g,0,'finish');assert(g.pending)
+ const h=JSON.parse(JSON.stringify(g))
+ reply(g,0);reply(h,1)
+ assert.equal(g.phase,'end');assert.equal(h.phase,'end')
+ assert.equal(E.score(a).points,E.score(h.people[0]).points+1)
+ assert.deepEqual(E.view(g,1).people[0].skulls,[30,40])
+})
+test('Финал дополнения · парные секретики у разных игроков уничтожаются до подсчёта',()=>{
+ const [g,a,b]=setup();a.skulls=[27];b.skulls=[43];a.deaths=b.deaths=1
+ send(g,0,'finish');assert.equal(g.phase,'end');assert(g.results.every(r=>!r.deaths))
+})
+test('Настройки базы · состав стола, выбранный первый игрок, стопка легенд и запас жетонов',()=>{
+ const users=Array.from({length:5},(_,i)=>({name:'P'+i,avatar:i}))
+ for(let n=2;n<=5;n++){
+  const g=E.create(users.slice(0,n),{first:n,baseTokens:7,legendCount:12})
+  assert.equal(g.turn,n-1);assert.equal(g.tokens,7);assert.equal(g.bag.length,7)
+  assert.equal(g.legends[0],36167);assert.equal(new Set(g.legends).size,12)
+  const auto=E.create(users.slice(0,n),{baseTokens:0,legendCount:0})
+  assert.equal(auto.bag.length,4*n);assert.equal(auto.legends.length,11-n)
+ }
+})
+test('Настройки Братства · исключение легенд, Замок, переход выбора и первый ход',()=>{
+ const g=E.create([0,1,2].map(avatar=>({name:'P'+avatar,avatar})),{dlc:true,first:2,tokens:17,excluded:[1612,1625,1621]})
+ assert.equal(g.legends.length,28);assert.equal(g.legends[0],1621)
+ assert(!g.legends.includes(1612)&&!g.legends.includes(1625));assert.equal(g.bag.length,17)
+ for(const [i,id] of [[1,1726],[2,1719],[0,1730]]){assert.equal(g.turn,i);send(g,i,'gang',{id})}
+ assert.equal(g.turn,1);assert.equal(g.drafting,false)
+})

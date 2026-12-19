@@ -17,7 +17,8 @@ function inventory(g){
  return counts
 }
 function play(n,dlc,variant){
- let g=E.create(users.slice(0,n),{dlc,first:0})
+ let g=E.create(users.slice(0,n),{dlc,first:0,tokens:[15,20,25,30][variant%4]})
+ const gangStock=new Map()
  const stock=inventory(g)
  assert.equal(g.main.length+g.events.length+5,dlc?130:124)
  assert.equal(g.legends.length,dlc?30:11-n)
@@ -33,15 +34,24 @@ function play(n,dlc,variant){
  const send=(action,v={})=>{actions++;E.command(g,i,{action,...v})}
  if(g.queue.length){let id=p.hand.find(c=>E.defs.includes(c));send('defend',{id});continue}
  if(g.choice){send('discard',{index:0});continue}
- if(dlc&&!p.gang){send('gang',{id:g.gangs[variant%g.gangs.length]});continue}
+ if(dlc&&!p.gang){
+  send('gang',{id:g.gangs[variant%g.gangs.length]})
+  gangStock.set(i,[...p.crew,...p.hide].sort())
+  continue
+ }
+ const secret=p.skulls.find(k=>{
+  const range=({26:[36100,36112],33:[36139,36151],37:[36113,36125]})[k]
+  return range&&!p.revealed?.includes(k)&&g.market.some(c=>c>=range[0]&&c<=range[1])
+ })
+ if(secret&&!p.hand.includes(1603)){send('secret',{id:secret});continue}
  if(p.hand.length&&p.actions<45){seen.add(p.hand[0]);send('play',{index:Math.max(0,p.hand.indexOf(1603)),target:p.hand[0]===36005&&variant%2===0?undefined:target});continue}
  const bear=p.crew.findIndex((c,k)=>c===1723&&!p.used.includes(k))
  if(bear!==-1){send('bear',{index:bear});continue}
  if(p.field.includes(1638)&&!p.activated){send('activate');continue}
  if(p.crew.includes(1732)&&g.tokens&&variant%2){send('sacrifice',{index:p.crew.indexOf(1732)});continue}
- if(p.gang&&p.hide.length&&(!p.summoned||p.gang===1730&&p.summoned<2)){
+ if(p.gang&&E.view(g,i).summonInfo.ready){
   const id=p.gang===1719?1723:p.hide[variant%p.hide.length]
-  if(p.hide.includes(id))try{send('summon',{id})}catch(e){if(!e.message.includes('Условие призыва'))throw e}
+  assert(p.hide.includes(id));send('summon',{id})
  }
  if(g.pending)continue;let index=p.crew.findIndex((c,k)=>E.gangAttacks.includes(c)&&(c!==1717||p.thisTurn.some(x=>E.defs.includes(x)))&&(c!==1733||p.crew.length>1)&&!p.used.includes(k))
  if(index!==-1){send('strike',{index,target});continue}
@@ -49,6 +59,8 @@ function play(n,dlc,variant){
  if(id){send('buy',{id});continue}
  send('end')
  assert.deepEqual(inventory(g),stock)
+ if(dlc)for(const t of g.people)assert.deepEqual([...t.crew,...t.hide,...(t.lostCrew||[])].sort(),gangStock.get(t.i))
+ assert.equal(new Set([...g.bag,...g.people.flatMap(t=>t.skulls)]).size,g.bag.length+g.people.reduce((s,t)=>s+t.skulls.length,0))
  for(const t of g.people){assert(t.hp>0&&t.hp<=25);assert(Number.isFinite(t.power)&&t.power>=0);assert(t.hand.every(Number.isInteger));assert.equal(t.skulls.length,t.deaths);assert(t.used.every(i=>i>=0&&i<t.crew.length));assert.equal(g.tokens,g.bag.length)}
  }
  assert.equal(g.phase,'end');assert(g.results.every(t=>Number.isFinite(t.points)));turns+=g.round

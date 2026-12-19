@@ -20,7 +20,7 @@ function archive(g,old){
  if(same&&(g.logSeq||0)===prev&&old.phase===g.phase)return
  const dir=path.join(base,'logs'),dest=path.join(dir,(local?'test-':'game-')+g.startedAt+'.jsonl')
  const first=!fs.existsSync(dest)
- const rows=first?[{at:g.startedAt,dlc:g.dlc,players:g.people.map(t=>t.name)}]:[]
+ const rows=first?[{at:g.startedAt,dlc:g.dlc,tokens:g.initialTokens,players:g.people.map(t=>t.name)}]:[]
  const at=Date.now()
  for(const entry of g.log.slice().reverse())if(first||entry.seq>prev)rows.push({at,...entry})
  if(g.phase==='end'&&old?.phase!=='end')rows.push({at,results:g.results.map(({name,points})=>({name,points}))})
@@ -58,7 +58,7 @@ function api(m){
  check(!state.game&&state.users.length<5,'Партия уже идёт или нет мест')
  check(host?state.users.length===0:state.users.length>0,'Сначала хост должен создать комнату')
  let token=host?state.host:key();let s=structuredClone(state)
- s.users.push({key:token,...person(m,s.users),ready:host});s.rev++;save(s);seen.set(token,Date.now());return {key:token}
+ s.users.push({key:token,...person(m,s.users),ready:host});s.users.forEach((u,j)=>u.ready=j===0);s.rev++;save(s);seen.set(token,Date.now());return {key:token}
  }
  if(m.action==='state'&&m.key===state.invite)return {visitor:true,local,seat:local?state.users.length+1:undefined,started:!!state.game,full:state.users.length>=5,owner:state.users[0]?.name}
  check(who>=0||host,'Приглашение недействительно')
@@ -74,12 +74,21 @@ function api(m){
  check(m.rev===state.rev||(m.action==='answer'&&state.game?.pending?.open?.some(x=>x.to===who)&&state.game.pending.batch===m.batch)||(m.action==='ready'&&!state.game&&m.rules===JSON.stringify(state.options))||(m.action==='pick'&&state.game?.phase==='pick'),'Стол обновился. Повтори действие.')
  let s=structuredClone(state)
  if(m.action==='reset'||m.action==='rematch'){
- check(host);if(m.action==='reset'){s.users=s.users.slice(0,1);s.invite=key()}
+ check(host);if(m.action==='reset'){s.users=s.users.slice(0,1);s.invite=key();if(s.options.first>=2)s.options.first=1}
  s.users.forEach((u,i)=>u.ready=i===0);s.game=null;s.paused=false;ignored.clear();recover.clear()
  }
  else if(m.action==='ready'){check(!host&&!s.game);s.users[who].ready=!!m.ready}
  else if(m.action==='options'){
- check(host&&!s.game);s.options={dlc:m.dlc===true,first:m.first===0?0:1}
+ check(host&&!s.game)
+ const limit=(v,min,max,fallback)=>{
+  if(v==null)return fallback
+  check(Number.isInteger(v)&&v>=min&&v<=max,'Проверь настройки партии')
+  return v
+ }
+ const excluded=m.excluded??[]
+ check(Array.isArray(excluded)&&excluded.length<29&&excluded.every(c=>Number.isInteger(c)&&c>=1611&&c<=1640&&c!==1621),'Оставь Замок и хотя бы ещё одну легенду')
+ s.options={dlc:m.dlc===true,first:limit(m.first,0,s.users.length,1),tokens:limit(m.tokens,1,30,20),
+  baseTokens:limit(m.baseTokens,0,20,0),legendCount:limit(m.legendCount,0,12,0),excluded:[...new Set(excluded)]}
  s.users.forEach((u,i)=>u.ready=i===0)
  }
  else if(m.action==='profile'){
@@ -94,6 +103,9 @@ function api(m){
  else if(m.action==='kick'||m.action==='leave'){
  const i=m.action==='leave'?who:m.index
  check((host||who===i)&&!s.game&&Number.isInteger(i)&&i>0&&s.users[i]);s.users.splice(i,1)
+ if(s.options.first===i+1)s.options.first=1
+ else if(s.options.first>i+1)s.options.first--
+ s.users.forEach((u,j)=>u.ready=j===0)
  if(host)s.invite=key()
  if(!host){s.rev++;save(s);return {left:true}}
  }
