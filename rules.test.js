@@ -162,7 +162,7 @@ function dice(faces,fn){
   crypto.randomInt=n=>{if(n!==6)return previous(n);assert(queue.length,'Лишний бросок');return queue.shift()-1}
   delete require.cache[path];local=require(path)
  }finally{crypto.randomInt=previous;require.cache[path]=old}
- fn(local.command)
+ fn(local.command,local.runDev)
  assert.deepEqual(queue,[])
 }
 test('Беспредел с рынка не присуждает главный приз',()=>{
@@ -396,5 +396,55 @@ test('Режим разработчика выдаёт карты, меняет 
  assert(!g.pending);assert.equal(b.hp,12);assert.deepEqual(b.discard,[36120])
  E.runDev(g,0,{op:'clearPending'})
  assert(!g.pending)
+})
+test('Жезл свинства при отражении на атакующего не имеет эффекта',()=>{
+ const [g,a,b]=setup(2,false);a.hand=[36003];a.deck=[];b.hand=[36427,36003];b.deck=[36103];cast(g,36129);reply(g,1)
+ assert.deepEqual(a.hand,[36003]);assert.deepEqual(b.hand,[36003,36103])
+})
+test('Две Шестёрочки и две Арены Крутагидона складываются, а при убийстве сбрасываются обе Арены',()=>{
+ const [g,a,b]=setup(2,false);a.field=[36152,36152];a.hp=10;cast(g,36122)
+ assert.equal(a.hp,18)
+ a.field=[36153,36153];b.hp=20;g.bag=[9];g.tokens=1;cast(g,36104)
+ assert.equal(b.hp,20);assert.equal(a.kills,1);assert.deepEqual(a.field,[])
+ assert.equal(a.discard.filter(x=>x===36153).length,2)
+})
+test('Самоатака не тратит и не запускает собственную Пробку ядерного сдерживания',()=>{
+ const [g,a,b]=setup();b.hand=[1627];b.counter=true
+ dice([1,2],(_,dev)=>dev(g,0,{op:'mayhem',id:36414}))
+ assert(b.counter)
+})
+test('Беспределы S и T спрашивают защиту только у реальной цели, а не у всех игроков',()=>{
+ const [g,a,b,c]=setup(3,false);a.hand=[36120];b.hand=[36120];c.hand=[36120]
+ E.runDev(g,0,{op:'mayhem',id:36419})
+ assert.equal(g.pending.prompt.to,1)
+ reply(g,0,1);assert(!g.pending);assert.equal(b.hand.length,3)
+ E.runDev(g,0,{op:'mayhem',id:36418})
+ assert.equal(g.pending.prompt.to,2)
+ reply(g,1,2);assert(!g.pending);assert.equal(c.hand.length,0)
+})
+test('Палочка-расчленялочка засчитывает убийство и отдаёт главный приз сыгравшему',()=>{
+ const [g,a,b]=setup();b.hp=5;g.tokens=1;g.bag=[9]
+ g.destroyed=Array.from({length:12},(_,i)=>36158+i).filter(x=>x!==36162)
+ cast(g,1625);assert.equal(a.kills,1);assert.equal(g.prize,0);assert.equal(b.hp,20)
+})
+test('Сувенирная некроливайка удваивает и неатакующий урон врагам от активного игрока',()=>{
+ const [g,a,b]=setup();g.events=[36421];b.hp=10;a.hp=10
+ cast(g,1631);cast(g,36163);reply(g,1)
+ assert.equal(a.hp,10);assert.equal(b.hp,4)
+})
+test('Контроль разума позволяет взять контракт при копировании Блинов Сотоны и жертвовать своей Костенцией для чужой',()=>{
+ const [g,a,b]=setup();a.gang=1710;b.gang=1700;b.crew=[1704]
+ a.hand=[1619];b.hand=[36120]
+ send(g,0,'play',{index:0});reply(g,1)
+ assert(g.pending.prompt.options.some(o=>o.card===1603))
+ reply(g,2);assert.equal(b.deck.at(-1),1603)
+ a.crew=[1733];b.crew=[1733];a.hand=[1619];b.hand=[]
+ send(g,0,'play',{index:0});reply(g,1)
+ assert(!a.crew.length);assert.equal(b.hp,15)
+})
+test('Скейт судьбы переносит скидку МС Подгорного на отразившего',()=>{
+ const [g,a,b]=setup();a.crew=[1728];b.hand=[1629]
+ send(g,0,'strike',{index:0,target:1});reply(g,1)
+ assert.equal(a.hp,17);assert.equal(b.discount,1)
 })
 

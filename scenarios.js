@@ -76,7 +76,6 @@ function settle(g,last=false){
 }
 let ids=new Set()
 for(let last of [false,true])for(const {id:c} of db){
- if(c>=1500&&c<=1503)continue
  let g=game(c<1800),[a,b]=g.people
  try{
  if(c>=36400&&c<36426||c>=1605&&c<=1610){
