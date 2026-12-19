@@ -9,8 +9,14 @@ function randomInt(n){
  return run.rolls[i]??(run.rolls[i]=entropy(n))
 }
 class Need{constructor(prompt){this.prompt=prompt}}
+function refreshRevealed(g){
+ if(g.phase==='play'&&!g.between&&g.people[g.turn]?.crew.includes(1736)){
+  for(const enemy of clockwise(g,g.people[g.turn]))top(enemy)
+ }
+}
 function ask(p,title,options,source=run?.source,meta){
  if(options.length<=1||!run)return 0
+ refreshRevealed(run.game)
  let j=run.answers[run.step++]
  if(j===undefined)throw new Need({to:p.i,title,source,options,...(meta?{meta}:{})})
  check(Number.isInteger(j)&&options[j]);return j
@@ -21,6 +27,7 @@ function sealed(players,title,options){
  const need=offers.filter(o=>o.options.length>1)
  let choices={}
  if(run&&need.length){
+  refreshRevealed(run.game)
   choices=run.answers[run.step++]
   if(!choices){let e=new Need(need[0]);e.open=need;throw e}
  }
@@ -49,12 +56,13 @@ function command(g,i,m){
  try{
   if(isDev)performDev(draft,actor,move)
   else perform(draft,actor,move)
+  refreshRevealed(draft)
   draft.people.forEach((v,j)=>Object.assign(g.people[j],v))
   Object.assign(g,draft,{people:g.people});delete g.pending
  }catch(e){
   if(!(e instanceof Need))throw e
   // Only view() may project this draft. Never send the replay tape or other hands.
-  g.pending={actor,move,answers,rolls,prompt:e.prompt,open:e.open,snapshot:draft,...(isDev?{dev:true}:{})}
+  g.pending={actor,move,answers,rolls,prompt:e.prompt,open:e.open,snapshot:draft,rlyehOwner:rlyehOwner(draft),...(isDev?{dev:true}:{})}
   if(e.open)g.pending.batch=entropy(2147483647)
  }finally{run=null}
 }
@@ -166,6 +174,11 @@ const price=c=>cost[c]||0, sum=a=>a.reduce((s,n)=>s+n,0),event=c=>c>=36400&&c<36
 const type=c=>c>=1611&&c<=1640||c>=36158&&c<36170?'legend':c>=36426||c===1600||c===1601||c===1602?'fam':c===36005?'none':c===36000||c===1603?'none':c<36100?'start':c<36113?'spell':c<36126?'wizard':c<36139?'item':c<36152?'beast':'place'
 const permanent=c=>[36126,36130,36132,1612,1622,1638].includes(c)||type(c)==='place'
 const count=(a,c)=>a.filter(x=>x===c).length
+// The token is public even when the card itself is hidden or on loan.
+function rlyehOwner(g){
+ for(let f=run?.borrow;f;f=f.previous)if(f.card===36151&&!f.taken)return f.owner.i
+ return g.people.findIndex(p=>all(p).includes(36151))
+}
 const all=p=>[...p.deck,...p.hand,...p.discard,...p.played,...p.field]
 const secret=[20,21,26,27,28,30,33,35,37,40,42,43]
 const secretMarket={26:'spell',33:'beast',37:'wizard'}
@@ -209,6 +222,11 @@ function create(users,opts={}){
 function heal(p,n){let old=p.hp,mult=2**count(p.field,36152),amt=n*mult;p.hp=Math.min(25,p.hp+amt);p.healed=(p.healed||0)+amt;let gained=Math.max(0,p.hp-old);if(gained){if(run?.game)log(run.game,p.name+' · лечение +'+gained+' ('+old+' → '+p.hp+')',run.source,{k:'heal',who:p.i,n:gained});addStat(p,'healedTotal',gained);if(run?.game)fx(run.game,'heal',{to:p.i,n:gained,hp:p.hp})}}
 function hit(g,p,n,by,source,fromAttack=false){
  if(!(n>0))return false
+ // O and Q delegate the attack, but only the player who played the
+ // event can claim a kill. Reflections and counters have their own source.
+ const delegated=run?.delegated
+ const chooser=by
+ if(delegated&&by===delegated.actor&&source===delegated.card)by=delegated.caster
  const current=g.people[g.turn]
  if(current.double&&p!==current&&!fromAttack)n*=2
  p.hp-=n;addStat(p,'dmgTaken',n)
@@ -219,9 +237,9 @@ function hit(g,p,n,by,source,fromAttack=false){
  let skull
  p.hide.push(...p.crew.splice(0));p.used=[]
  if(g.tokens){if(g.bag.length>=2&&(source===36142||p.discard.includes(1601))){
- const picker=source===36142?by:p
+ const picker=source===36142?(by||chooser):p
  skull=token(picker,picker,'Выбери жетон смерти для '+p.name,g.bag.slice(-2));take(g.bag,skull);shuffle(g.bag)
- }else skull=g.bag.pop();g.tokens--;p.deaths++;p.skulls.push(skull)}
+ }else skull=g.bag.pop();takeDeathToken(g);p.deaths++;p.skulls.push(skull)}
  const heldPrize=by&&g.prize===by.i&&(!run?.wave||run.wave.actor!==by.i||run.wave.held),prevPrize=g.prize
  if(by&&p!==by){by.kills++;g.prize=by.i;if(g.prize!==prevPrize)log(g,by.name+' получает главный приз');if(g.prize!==prevPrize)fx(g,'prize',{to:by.i,from:prevPrize});while(by.field.includes(36153))by.discard.push(by.field.splice(by.field.indexOf(36153),1)[0]);if(by.field.includes(1612)&&by.deaths){loseToken(by,true)}}
  p.hp=skull===4?11:20;log(g,p.name+' погиб и воскрес',undefined,{k:'death',to:p.i,by:by?.i})
@@ -230,11 +248,18 @@ function hit(g,p,n,by,source,fromAttack=false){
  if(skull!==undefined)skullEffect(g,p,skull,by)
  return true
 }
+function takeDeathToken(g){
+ g.tokens--
+ if(g.tokens===0&&!g.finalTurn){
+  g.finalTurn=true
+  log(g,'Получен последний жетон. В конце хода считаем очки.',undefined,{k:'finalTurn'})
+ }
+}
 function giveSkull(g,p){
  if(!g.tokens)return
  const k=p.discard.includes(1601)&&g.bag.length>=2?token(p,p,'Выбери жетон',g.bag.slice(-2)):g.bag.at(-1)
  take(g.bag,k);if(p.discard.includes(1601))shuffle(g.bag)
- g.tokens--;p.deaths++;p.skulls.push(k);skullEffect(g,p,k)
+ takeDeathToken(g);p.deaths++;p.skulls.push(k);skullEffect(g,p,k)
 }
 function skullEffect(g,p,k,by){
  const next=g.people[(p.i+1)%g.people.length],bin=p.discard,hand=p.hand
@@ -262,7 +287,7 @@ function skullEffect(g,p,k,by){
  if(k===47)for(let i=0;i<3;i++){let x=choose(p,'Получи затравку из уничтоженных',(g.destroyed||[]).filter(y=>type(y)==='start'));if(x)gain(g,p,take(g.destroyed,x))}
  if(k===31)discardAll(p,p.deck.splice(0).reverse())
  if(k===34&&by)legend(by)
- if(k===36){let n=roll(g),d=g.doubles;hit(g,p,n);if(d)giveSkull(g,p)}
+ if(k===36){let n=roll(g,p),d=g.doubles;hit(g,p,n);if(d)giveSkull(g,p)}
  if(k===38&&by&&by.deaths){loseToken(by,true)}
  if(k===41)legend(target(p,g.people.filter(t=>t!==p),'Кому подарить легенду?'))
  if(k===45)legend(p)
@@ -293,7 +318,6 @@ function gain(g,p,c,where=p.discard,bottom=false){
   // The chest is played on acquisition, even outside the owner's turn.
   log(g,p.name+' · немедленный розыгрыш',c)
   p.played.push(c)
-  if(active)p.actions++
   apply(g,p,c)
   if(!active&&p.played.includes(c))p.discard.push(take(p.played,c))
  }else if(c!==1635){if(bottom&&where===p.deck)where.unshift(c);else where.push(c)}
@@ -303,7 +327,7 @@ function gain(g,p,c,where=p.discard,bottom=false){
  if(c===1635){ownTrash(g,p,c);for(let x of shuffle(g.reserve).splice(0,2))gain(g,p,x)}
 }
 function drop(p,n=1){while(n-->0&&p.hand.length)discarded(p,p.hand.splice(randomInt(p.hand.length),1)[0])}
-function roll(g){let a=1+randomInt(6),b=1+randomInt(6);g.doubles=a===b;log(g,'Кубики · '+a+' + '+b,undefined,{k:'dice',who:g.turn,a,b,d:a===b});fx(g,'dice',{who:g.turn,a,b,doubles:a===b});return a+b}
+function roll(g,p){let a=1+randomInt(6),b=1+randomInt(6);g.doubles=a===b;log(g,'Кубики · '+a+' + '+b,undefined,{k:'dice',who:p.i,a,b,d:a===b});fx(g,'dice',{who:p.i,a,b,doubles:a===b});return a+b}
 const attackingEvent=c=>[1,2,4,5,8,13,15,18,19,20,21,24,25].includes(c-36400)
 function replayEvent(g,p,n){
  const x=choose(p,'Выбери беспредел',shuffle([...g.events]).slice(0,n))
@@ -319,7 +343,14 @@ function revealTops(g,p,enemies){
  for(const t of targets)reveal(g,t,[top(t)])
  for(const t of targets)resolve(g,{from:p.i,to:t.i,c:36128,damage:0,revealed:true})
 }
-function eventAttack(g,p,x,self){
+function eventAttack(g,p,x,self,caster){
+ const prior=run.delegated,outer=run.wave
+ run.delegated={actor:p,card:x,caster}
+ if(!self&&caster)run.wave={actor:caster.i,held:g.prize===caster.i}
+ try{return eventEffect(g,p,x,self)}
+ finally{run.delegated=prior;run.wave=outer}
+}
+function eventEffect(g,p,x,self){
  if(x===36128&&!self)return revealTops(g,p,clockwise(g,p))
  const a=self?[p]:clockwise(g,p),both=a.filter(t=>self||[1,g.people.length-1].includes(Math.abs(t.i-p.i)))
  const group=[36112,36115,36118,36128,36131,36135,36145,36146,36149,36151,36167,36427,36428,36434,1614,1624]
@@ -331,7 +362,7 @@ function eventAttack(g,p,x,self){
  if(x===1616||x===1623){
   const pool=self?[p]:x===1623?both:a
   const repeats=diceSequence(g,p,x,pool,self)
-  if(repeats)playRepeats(g,p,x,repeats)
+  if(repeats.length){run.delegated=null;playRepeats(g,x,repeats)}
   return
  }
  if(x===1615)victims.push(null)
@@ -339,7 +370,7 @@ function eventAttack(g,p,x,self){
  for(let t of victims){
  if(!t&&x===1615)t=target(p,a,'Вторая атака')
  if(!t||!attackCards.includes(x)||!self&&x===36118&&t.hp>=p.hp)continue
- if(self&&![36151,36160,36167].includes(x)&&guard(g,p,{from:p.i,to:p.i,c:x})){if(x===36149)heal(p,4);if(x===36114)hit(g,p,damageFor(g,p,p,5,x),p);continue}
+ if(self&&![36151,36160,36167].includes(x)&&guard(g,p,{from:p.i,to:p.i,c:x})){if(x===36149)heal(p,4);if(x===36114)hit(g,p,damageFor(g,p,p,5,x),p,x);continue}
  if([1617,1627].includes(x)){rolledAttack(g,p,t,x);continue}
  let n=({36006:1,1604:0,36102:6,36104:5,36111:t.discard.filter(defenseCard).length*2,36112:7,36113:0,36118:5,36123:10,36131:5,36133:3,36135:4*t.discard.filter(y=>type(y)==='legend').length,36142:4,36143:Math.max(0,...t.hand.map(price)),36145:2*count([...p.played,...p.discard],36000),36146:3*permanents(g,p),36166:4,36167:1,36430:7,1613:7,1615:5,1626:1,1624:10*t.hand.filter(y=>type(y)==='legend').length})[x]||0
  if(x===36427||x===36434)n=2*[...p.field,...p.played,...p.discard].filter(y=>type(y)===(x===36427?'beast':'wizard')).length
@@ -391,7 +422,8 @@ function breakCard(g,c,only,depth=0,skip=null,start=g.turn,caster){
  if(Math.max(...costs)>Math.min(...costs))for(let x of cards)if(price(top(x))===Math.max(...costs))target(x,cheap,'Кому передать карту?').discard.push(x.deck.pop())
  }
  if(c===36416)for(let x of [...g.market])if(attackCards.includes(x)){
-  log(g,'Атака с барахолки',x);eventAttack(g,front,x,false)
+  log(g,'Атака с барахолки',x)
+  eventAttack(g,front,x,false,caster)
  }
  let offered=[]
  if(c===1610){
@@ -414,7 +446,7 @@ function breakCard(g,c,only,depth=0,skip=null,start=g.turn,caster){
  case 36409:if(g.main.length&&yes(p,'Получить карту из основной колоды и уничтожить верхнюю свою?')){gain(g,p,g.main.pop());if(top(p))ownTrash(g,p,p.deck.pop())};break
  case 36410:{let x=choose(p,'Уничтожить самую дорогую карту и накрутить 13 жизней?',hand.filter(y=>price(y)===Math.max(...hand.map(price))),true);if(x){ownTrash(g,p,take(hand,x));heal(p,13)}};break
  case 36412:{let x=removeCard(p,'Уничтожить карту и взять карты за её ПО?',[hand,p.discard]);if(x){ownTrash(g,p,x);for(let n=[36126,36132].includes(x)?3:vp[x];n>0&&g.main.length;n--)gain(g,p,g.main.pop(),hand)}};break
- case 36414:{const cards=[...hand];reveal(g,p,cards);for(const x of cards)if(hand.includes(x)&&attackCards.includes(x))eventAttack(g,p,x,true)}break
+ case 36414:{const cards=[...hand];reveal(g,p,cards);for(const x of cards)if(hand.includes(x)&&attackCards.includes(x))eventAttack(g,p,x,true,caster)}break
  case 36417:break
  case 36418:if(only||p.i===(g.turn+a.length-1)%a.length){destroy(g,p);destroy(g,p,[p.discard])};break
  case 36401:if(h===hi)harm(p,6);break
@@ -445,7 +477,7 @@ function breakCard(g,c,only,depth=0,skip=null,start=g.turn,caster){
  case 1605:if(deaths(p)===Math.max(...piles.map(deaths)))summon(p);break
  case 1607:if(h===lo)summon(p);break
  case 1606:if(p.hide.length&&yes(p,"Свести жизни к 10 и призвать магангстера?")){p.hp=10;summon(p)}break
- case 1608:if(g.legends.length&&yes(p,"Бросить кубики и рискнуть жизнями ради легенды?")){let n=roll(g);if(!harm(p,n*(g.doubles?2:1)))freeLegend(g,p)}break
+ case 1608:if(g.legends.length&&yes(p,"Бросить кубики и рискнуть жизнями ради легенды?")){let n=roll(g,p);if(!harm(p,n*(g.doubles?2:1)))freeLegend(g,p)}break
  case 1609:{let x=choose(p,'Передать карту за легенду?',hand.filter(x=>price(x)>0),true);if(x){target(p,a.filter(t=>t!==p),'Кому отдать карту?').hand.push(take(hand,x));freeLegend(g,p)}};break
  case 1610:break
  default:throw Error('Неизвестный эффект '+c)
@@ -525,7 +557,7 @@ function wave(g,p,targets,applyOne){
  try{return targets.map(applyOne)}finally{if(run)run.wave=outer}
 }
 function counterStrike(g,p,q){
- const n=roll(g),d=g.doubles
+ const n=roll(g,q),d=g.doubles
  log(g,q.name+' → '+p.name+' · ответный удар',1628)
  hit(g,p,n,q,1628)
  if(d)while(p.deck.length)ownTrash(g,p,p.deck.pop())
@@ -552,43 +584,46 @@ function dealDeclared(g,p,entry,n,c,kind=''){
 function diceSequence(g,p,c,pool,self=false,first){
  if(c===1623){
   const victims=pool.map(t=>declared(g,p,t,c,self)).filter(Boolean)
-  if(!victims.length)return 0
-  const n=roll(g),again=g.doubles
+  if(!victims.length)return []
+  const n=roll(g,victims.length===1&&victims[0].reflector||p),again=g.doubles
   wave(g,p,victims,t=>dealDeclared(g,p,t,n,c))
-  return Number(again)
+  // One shared roll, once per distinct attacker (including reflections).
+  return again?[...new Set(victims.map(t=>t.reflector||p))]:[]
  }
- let repeats=0
+ const repeats=[]
  for(let j=0;j<2;j++){
   const t=j===0&&first?first:target(p,pool,'Выбери цель броска')
-  if(rolledAttack(g,p,t,c,self))repeats++
+  const actor=rolledAttack(g,p,t,c,self)
+  if(actor)repeats.push(actor)
  }
  return repeats
 }
-function playRepeats(g,p,c,remaining,initial=false,first){
- const enemies=clockwise(g,p)
- const pool=c===1623?enemies.filter(t=>[1,g.people.length-1].includes(Math.abs(t.i-p.i))):enemies
- let played=0
- while(remaining-->0){
-  if(c===1616)draw(p)
-  else if(!initial||played)p.power+=2
-  remaining+=diceSequence(g,p,c,pool,false,played?undefined:first)
-  played++
- }
- if(g.turn===p.i&&!g.between&&p.thisTurn){
-  const extra=played-Number(initial)
-  for(let i=0;i<extra;i++)p.thisTurn.push(c)
-  if(!initial&&played&&!p.triggered.includes(2)){
-   draw(p,count(p.field,36156));p.triggered.push(2)
+function playRepeats(g,c,queue,initial=false,first){
+ // Finish both attacks before processing doubles, without recursive calls.
+ for(let index=0;index<queue.length;index++){
+  const actor=queue[index],original=initial&&index===0
+  const enemies=clockwise(g,actor)
+  const pool=c===1623?enemies.filter(t=>[1,g.people.length-1].includes(Math.abs(t.i-actor.i))):enemies
+  if(c===1616)draw(actor)
+  else if(!original)actor.power+=2
+  if(!original)log(g,actor.name+' · повторный розыгрыш за дубль',c,{k:'play',who:actor.i})
+  queue.push(...diceSequence(g,actor,c,pool,false,original?first:undefined))
+  if(!original&&g.turn===actor.i&&!g.between&&actor.thisTurn){
+   actor.actions++
+   actor.thisTurn.push(c)
+   if(!initial&&!actor.triggered.includes(2)){
+    draw(actor,count(actor.field,36156));actor.triggered.push(2)
+   }
   }
  }
 }
 function rolledAttack(g,p,q,c,self=false){
  let t=declared(g,p,q,c,self)
  if(!t)return false
- let n=roll(g),d=g.doubles
+ let n=roll(g,t.reflector||p),d=g.doubles
  dealDeclared(g,p,t,c===1617?(n<=8?5:20):n,c,c===1627&&d?'all':'')
  if(c===1617&&d)destroy(g,p,[p.hand,p.discard],2)
- return d
+ return d?(t.reflector||p):null
 }
 function attack(g,p,q,n,c,kind='',extra=0,declaredAlready=false){
  const counter=q.counter&&p!==q
@@ -609,7 +644,8 @@ function repeatEffect(g,p,t,a){
  const c=a.c
  log(g,p.name+' воссоздаёт атаку → '+t.name,c,{k:'redirect',who:p.i,to:t.i})
  if([1616,1617,1627,1623].includes(c)){
-  if(rolledAttack(g,p,t,c)&&[1616,1623].includes(c))playRepeats(g,p,c,1)
+  const actor=rolledAttack(g,p,t,c)
+  if(actor&&[1616,1623].includes(c))playRepeats(g,c,[actor])
   return
  }
  if([1720,1721,1722,1724,1725,1728,1729,1740].includes(c))return strikeGang(g,p,t,c,-1)
@@ -652,7 +688,7 @@ function attackEffect(g,p,q,n,c,kind,extra,declaredAlready){
  if(!declaredAlready)fx(g,'attack',{from:p.i,to:q.i,c,n:[36113,36143,1624,1708].includes(c)?null:a.damage})
  if(!declaredAlready&&![36151,36160,36167].includes(c)&&p!==q&&guard(g,q,a)){
   if(c===36149)heal(p,4)
-  if(c===36114)hit(g,q,damageFor(g,p,q,5,c),p)
+  if(c===36114)hit(g,q,damageFor(g,p,q,5,c),p,c)
   return false
  }
  resolve(g,a)
@@ -707,7 +743,7 @@ function resolve(g,a){
  let pair=look(q,2);reveal(g,q,pair);let x=choose(q,'Отдай карту на руку атакующему',pair)
  if(x)p.hand.push(take(pair,x));q.deck.push(...pair);destroy(g,p,[p.hand],2)
  }
- if(c===1634){if(q.crew.length)retire(q,q.crew.indexOf(choose(q,'Пожертвуй магангстером',q.crew)));else hit(g,q,q.hp,p)}
+ if(c===1634){if(q.crew.length)retire(q,q.crew.indexOf(choose(q,'Пожертвуй магангстером',q.crew)));else hit(g,q,q.hp,p,c)}
  if(c===1638){let x=choose(q,'Отдать карту и накрутить 6 жизней?',q.hand.filter(x=>price(x)>0),true);if(x){gain(g,p,take(q.hand,x));heal(q,6);return}}
  if(c===1709){let loss=Math.ceil(q.hp/2);if(loss>=q.hp)hit(g,q,loss,p,c,true);else q.hp-=loss;return}
  if(c===1705){let v=Math.min(25,sum(q.hand.map(price)));if(v)q.hp=v;else hit(g,q,q.hp,p,c,true)}
@@ -751,7 +787,7 @@ function defend(g,p,id,a){
  if(att){
  if(id===36107||id===36136)hit(g,att,id===36107?2:5,p)
  if(id===36141){let x=removeCard(p,'Положить карту в сброс атакующего?',[p.hand,p.discard]);if(x)att.discard.push(x)}
- if(id===1639&&!gangAttacks.includes(a.c)&&p.discard.includes(id)&&!(run?.copy?.by===att&&run.copy.c===a.c)){
+ if(id===1639&&!(run?.delegated?.actor===att&&run.delegated.card===a.c)&&!gangAttacks.includes(a.c)&&p.discard.includes(id)&&!(run?.copy?.by===att&&run.copy.c===a.c)){
   const borrowed=run?.borrow?.card===a.c&&run.borrow.user===att?run.borrow:null
   const pile=borrowed?null:[att.played,att.field].find(s=>s.includes(a.c))
   if((pile||borrowed&&!borrowed.taken)&&yes(p,'Уничтожить щит и забрать атакующую карту?')){
@@ -777,7 +813,7 @@ function retire(p,j){
  p.hide.push(...p.crew.splice(j,1));p.used=p.used.filter(i=>i!==j).map(i=>i>j?i-1:i)
 }
 function helmet(g,p){
- let n=roll(g),d=g.doubles;heal(p,n);if(d)freeLegend(g,p,p.hand);if(n===7)loseToken(p)
+ let n=roll(g,p),d=g.doubles;heal(p,n);if(d)freeLegend(g,p,p.hand);if(n===7)loseToken(p)
 }
 function clockwise(g,p){return [...g.people.slice(p.i+1),...g.people.slice(0,p.i)]}
 function removePlayed(g,p,c){
@@ -800,9 +836,13 @@ function borrowCard(g,p,owner,x,back=false){
  let t=targets.includes(x)?target(p,legal):undefined
  apply(g,p,x,t,true)
  // A borrowed card only supplies a type until it leaves play.
- if(!back&&!keep&&!frame.taken&&p.gang===1726&&g.turn===p.i&&!summonInfo(p).ready&&summonInfo(p,[x]).ready){
-  const pick=choose(p,'Три типа до возврата карты · призвать магангстера?',p.hide,true)
-  if(pick){p.summoned=1;summon(p,pick)}
+ if(!keep&&!frame.taken&&[1726,1730].includes(p.gang)&&g.turn===p.i&&!g.between){
+  const info=summonInfo(p,[x])
+  if(info.ready&&!summonInfo(p).ready){
+   const reason=p.gang===1726?'Три типа':info.text
+   const pick=choose(p,reason+' до возврата карты · призвать магангстера?',p.hide,true)
+   if(pick){p.summoned=Number(p.summoned||0)+1;summon(p,pick)}
+  }
  }
  run.borrow=frame.previous
  if(!keep&&!frame.taken){
@@ -816,13 +856,14 @@ function baseLegends(g){
  return seq(36158,12).filter(x=>!unavailable.has(x))
 }
 function apply(g,p,c,q,borrow=false){
+ if(g.turn===p.i&&!g.between)p.actions++
  const a=g.people,enemies=clockwise(g,p),both=enemies.filter(x=>[1,a.length-1].includes(Math.abs(p.i-x.i)))
  const source=run?.source;if(run)run.source=c
  const oldPower=p.power,wasDoubled=p.doubled,atk=(n,t=q,k)=>attack(g,p,t,n,c,k)
  const played=[...p.field,...p.played,...(borrow&&!permanent(c)?[c]:[])],bin=p.discard,has=t=>played.filter(x=>is(x,t)).length
  const recover=(t,many=false)=>{let picked=bin.filter(x=>is(x,t));if(!many&&picked.length)picked=[choose(p,'Верни карту из сброса',picked)];if(!picked.length)p.power+=2;for(let x of picked)p.hand.push(...bin.splice(bin.indexOf(x),1))}
  if(c!==36005)p.power+=power[c]||0
- let die=()=>roll(g)
+ let die=()=>roll(g,p)
  switch(c){
  case 36003:if(!borrow&&p.skulls.includes(32))p.power+=2;break
  case 36006:atk(1);break
@@ -856,7 +897,7 @@ function apply(g,p,c,q,borrow=false){
  case 36118:heal(p,2);wave(g,p,enemies.filter(t=>t.hp<p.hp),t=>atk(5,t));break
  case 36119:recover('spell');break
  case 36120:draw(q);draw(p);break
- case 36121:if(!borrow&&p.actions===1){discardAll(p,p.hand.splice(0));draw(p,4)}break
+ case 36121:if(g.turn===p.i&&!g.between&&p.actions===1){discardAll(p,p.hand.splice(0));draw(p,4)}break
  case 36122:draw(p);heal(p,2);break
  case 36123:draw(p);atk(10);break
  case 36124:p.power+=Math.max(0,5-deaths(p));break
@@ -935,7 +976,7 @@ function apply(g,p,c,q,borrow=false){
   gain(g,p,x,toHand?p.hand:fromLegends?p.deck:hasTrait(p,58)&&price(x)<=4?p.deck:p.discard,fromLegends&&!toHand)
  }}break
  case 1615:atk(5);atk(5,target(p,enemies,'Вторая атака'));break
- case 1616:playRepeats(g,p,c,1,true,q);break
+ case 1616:playRepeats(g,c,[p],true,q);break
  case 1617:{rolledAttack(g,p,q,c)};break
  case 1618:draw(p);summon(p);break
  case 1619:{draw(p);let x=choose(p,'Скопируй атаку магангстера',a.flatMap(t=>t.crew));if(gangAttacks.includes(x)){
@@ -951,13 +992,13 @@ function apply(g,p,c,q,borrow=false){
   break
  }
  case 1634:draw(p);atk(0,weakest(p,enemies));break
- case 1620:{let pool=baseLegends(g),x=pool[randomInt(pool.length)];log(g,'Случайная легенда',x);apply(g,p,x,targets.includes(x)?target(p,enemies):undefined,true)
- if(x===36165){removePlayed(g,p,c);p.deck.push(x)}};break
+ case 1620:{let pool=baseLegends(g);if(!pool.length)break;let x=pool[randomInt(pool.length)];log(g,'Случайная легенда',x);apply(g,p,x,targets.includes(x)?target(p,enemies):undefined,true)
+ if(x===36162){removePlayed(g,p,c);p.deck.push(x)}};break
  case 1625:{let pool=shuffle(baseLegends(g)),x=pool.pop();if(x){breakCard(g,x,null,0,p,g.turn,p);if(x===36166)for(let y of pool.slice(0,2))breakCard(g,y,null,0,p,g.turn,p)}};break
- case 1621:{let pool=g.legends.splice(0,3);if(pool.length){let x=choose(p,'Какую легенду оставить наверху?',pool);g.legends.unshift(take(pool,x))
+ case 1621:{let pool=g.legends.splice(0,3);if(pool.length){let x=choose(p,'Какую легенду оставить наверху?',pool);if(x!==pool[0])g.lock=true;g.legends.unshift(take(pool,x))
  if(pool.length>1){let last=choose(p,'Какую легенду положить под самый низ?',pool);take(pool,last);pool.push(last)}
  g.legends.push(...pool)}};break
- case 1623:playRepeats(g,p,c,1,true);break
+ case 1623:playRepeats(g,c,[p],true);break
  case 1626:atk(1);break
  case 1627:{rolledAttack(g,p,q,c)};break
  case 1629:heal(p,7);break
@@ -1013,13 +1054,13 @@ function finish(g){
  g.phase='end';g.endedAt=Date.now();fx(g,'end',{});g.results=g.people.map(score).sort((a,b)=>b.points-a.points||b.legends-a.legends||a.deaths-b.deaths)
 }
 function next(g){
- if(g.lock&&!g.dlc&&g.legends.length&&g.tokens&&!g.last&&g.main.filter(c=>!event(c)).length+g.market.length>=5){
+ if(g.lock&&!g.dlc&&g.legends.length&&!g.finalTurn&&g.tokens&&!g.last&&g.main.filter(c=>!event(c)).length+g.market.length>=5){
   g.lock=false;g.between=true;for(const t of g.people)t.counter=false
   breakCard(g,g.legends[0],null,0,null,(g.turn+1)%g.people.length)
   g.between=false
  }
  g.lock=false
- if(!g.legends.length||!g.tokens||g.last||g.main.filter(c=>!event(c)).length+g.market.length<5)return finish(g)
+ if(g.finalTurn||!g.legends.length||!g.tokens||g.last||g.main.filter(c=>!event(c)).length+g.market.length<5)return finish(g)
  g.turn=(g.turn+1)%g.people.length;g.round++;begin(g)
 }
 function end(g,p,skip=false){
@@ -1074,7 +1115,7 @@ function perform(g,i,m){
  case 'play':{
  check(Number.isInteger(k)&&p.hand[k])
  let c=p.hand[k];if(targets.includes(c))check(q&&(p!==q||c===36006||c===1626),'Выбери цель')
- p.hand.splice(k,1);(permanent(c)?p.field:p.played).push(c);p.actions++
+ p.hand.splice(k,1);(permanent(c)?p.field:p.played).push(c)
  const before=p.power
  log(g,p.name+' · розыгрыш',c,{k:'play',who:p.i,to:q?.i});fx(g,'play',{who:p.i,c});apply(g,p,c,q)
  if(p.power!==before&&c!==36001)log(g,p.name+' · мощь '+before+' → '+p.power,c,{k:'power',who:p.i})
@@ -1135,7 +1176,7 @@ function strikeGang(g,p,q,c,k){
  let d=false,pre=[1720,1721,1722,1724,1725,1740].includes(c)
  let entry
  if(pre){entry=declared(g,p,q,c);if(!entry)return;q=entry.victim}
- if([1720,1721,1722,1724,1725].includes(c)){n=roll(g);d=g.doubles}
+ if([1720,1721,1722,1724,1725].includes(c)){n=roll(g,p);d=g.doubles}
  if(c===1720||c===1721)again=d
  if(c===1720){if(n>8){const killed=hit(g,q,q.hp,entry.reflector||p,c,true);afterDeclared(g,p,entry);if(entry.reflector&&killed)break;continue}n=1}
  if(c===1721)n=n<=6?5:0
@@ -1174,7 +1215,7 @@ function view(g,i){
  }
  if(pending?.snapshot)g=pending.snapshot
  let {pending:privateState,reserve,bag,main,events,people,queue,legends,...pub}=g
- return {...pub,decision,summonInfo:people[i].gang?summonInfo(people[i]):undefined,prices:Object.fromEntries([...g.market,36005,g.people[i].fam,g.lock?null:g.legends[0]].filter(Boolean).map(c=>[c,payment(g,g.people[i],c)])),me:i,mainCount:main.length,legend:g.lock?null:legends[0],legendCount:legends.length,defense:queue[0],people:people.map((p,j)=>{
+ return {...pub,rlyehOwner:pending?.rlyehOwner??rlyehOwner(g),decision,summonInfo:people[i].gang?summonInfo(people[i]):undefined,prices:Object.fromEntries([...g.market,36005,g.people[i].fam,g.lock?null:g.legends[0]].filter(Boolean).map(c=>[c,payment(g,g.people[i],c)])),me:i,mainCount:main.length,legend:g.lock?null:legends[0],legendCount:legends.length,defense:queue[0],people:people.map((p,j)=>{
  let {deck,hand,offers,hide,traits,skulls,...other}=p
  return {...other,topCard:(i===j?p.crew.includes(1736):((j!==g.turn&&people[g.turn]?.crew.includes(1736))||g.turn===i&&people[i].reveal))?deck.at(-1):undefined,skulls:skulls.map(k=>i===j||p.revealed?.includes(k)||!secret.includes(k)||g.phase==='end'?k:-1),deckCount:deck.length,handCount:hand.length,...(i===j?{hand,offers,hide,traits,usableSecrets:skulls.filter(k=>secretMarket[k]&&!p.revealed?.includes(k)&&secretOptions(g,k).length),ownsCthulhu:all(p).includes(36151)}:{})}
  })}
@@ -1205,11 +1246,12 @@ function runDev(g,i,m){
   run={answers:[],rolls:[],roll:0,step:0,game:draft}
   try{
    performDev(draft,i,move)
+   refreshRevealed(draft)
    draft.people.forEach((v,j)=>Object.assign(g.people[j],v))
    Object.assign(g,draft,{people:g.people});delete g.pending
   }catch(e){
    if(!(e instanceof Need))throw e
-   g.pending={actor:i,move,answers:[],rolls:[],prompt:e.prompt,open:e.open,snapshot:draft,dev:true}
+   g.pending={actor:i,move,answers:[],rolls:[],prompt:e.prompt,open:e.open,snapshot:draft,rlyehOwner:rlyehOwner(draft),dev:true}
    if(e.open)g.pending.batch=entropy(2147483647)
   }finally{run=null}
   return

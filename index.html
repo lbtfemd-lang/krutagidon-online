@@ -171,7 +171,7 @@ svg.ico{display:inline-block}
 .hpchange{position:fixed;pointer-events:none;z-index:10;font:italic 38px Impact;text-shadow:0 3px 4px black;animation:up 1.15s forwards}@keyframes up{to{transform:translateY(-65px);opacity:0}}
 @media(prefers-reduced-motion:reduce){#arena *{transition:none!important}}
 </style><main><div hidden id="network"></div><svg id="runes" width="740" height="740" viewBox="-370 -370 740 740" stroke="#cd88ff" fill="none" stroke-width="2"><circle r="336"/><circle r="329"/><circle r="290"/><circle r="270"/><circle r="190"/><path d="M0 -288 250 144 -250 144Z M0 288 250 -144 -250 -144Z"/><g id="marks"></g></svg>
-<div id="sky"></div><canvas id="dust"></canvas><div id="arena"><canvas id="seal" width="1300" height="1300"></canvas><div id="live"></div><div id="aim-dim" hidden></div><svg id="aim-svg" aria-hidden="true"></svg><div id="aim-badge" hidden></div><div id="fx-layer" aria-hidden="true"></div><div id="dice-tray" hidden aria-hidden="true"></div><div id="reveal" hidden aria-hidden="true"></div></div><div id="toast"></div><div id="shade" hidden onclick="if(event.target===this)closePanel()"><article></article></div><img id="zoom" alt="">
+<div id="sky"></div><canvas id="dust"></canvas><div id="arena"><canvas id="seal" width="1300" height="1300"></canvas><div id="live"></div><div id="final-alert" hidden role="alert" aria-atomic="true"><strong>Последний ход</strong>Забрали последний жетон. В конце хода считаем очки.</div><div id="aim-dim" hidden></div><svg id="aim-svg" aria-hidden="true"></svg><div id="aim-badge" hidden></div><div id="fx-layer" aria-hidden="true"></div><div id="dice-tray" hidden aria-hidden="true"></div><div id="reveal" hidden aria-hidden="true"></div></div><div id="toast"></div><div id="shade" hidden onclick="if(event.target===this)closePanel()"><article></article></div><img id="zoom" alt=""><div id="reading-note" hidden role="status"><button id="reading-refresh" onclick="refreshReading()">Обновить данные</button><button id="reading-back" onclick="closePanel()">К столу</button></div>
 <style>@layer original{
 #screen{position:absolute;inset:0;padding:40px 76px;background:radial-gradient(ellipse at 68% 45%,#38195988,#110d1bfd 86%);z-index:2}main:has(#screen:not([hidden]))>:is(nav,section,#middle,.row,footer,#finish){visibility:hidden}
 header,.spread{display:flex;align-items:center;justify-content:space-between}header{height:74px;margin-bottom:38px;border-bottom:1px solid #553664;padding-bottom:24px}header button,.rail button{background:transparent;border:0}header .avatar{width:53px;height:53px}header button.row{border:1px solid #684881;padding:6px 16px}.seat h3,.podium h3{font-family:Segoe UI,sans-serif;font-style:normal;text-transform:none;font-size:21px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:0}.seat button{font-size:17px!important;color:#ffab61;background:transparent;border:0;padding:4px}.seat h3{margin:4px auto!important}.seat .avatar{margin-bottom:11px!important}.avatarGrid{display:grid;grid-template-columns:repeat(3,100px);gap:17px;justify-content:center;margin:15px auto 23px}.avatarGrid button{padding:10px;border-radius:50%}.avatarGrid .active{outline:3px solid #ff9736}.avatarGrid .active .avatar{box-shadow:none}.profile label{display:block;text-align:left;margin-bottom:10px}.profile input{width:100%;margin-top:7px}.profile{width:500px}header .row{gap:20px}
@@ -265,9 +265,35 @@ body.fx-off #arena #seal,body.fx-off .legend .card,body.fx-off .has-prize .avata
 #arena .lowhp .avatar{box-shadow:0 0 0 3px #240c14,0 0 0 6px #ff4057,0 0 28px #ff2e4c99;animation:dangerPulse 1.3s ease-in-out infinite}
 @keyframes dangerPulse{0%,100%{box-shadow:0 0 0 3px #240c14,0 0 0 5px #ff3e55,0 0 18px #ff2e4c70}50%{box-shadow:0 0 0 3px #240c14,0 0 0 7px #ff7b8a,0 0 38px #ff2e4ce0}}
 #arena .avatar-wrap{position:relative;flex:none;display:inline-block}
-#arena .crew-mini{display:flex;gap:4px;margin-top:4px;height:14px;align-items:center}
-#arena .crew-mini i{display:inline-block;width:9px;height:13px;border-radius:2px;background:linear-gradient(#d49cff,#683996);border:1px solid #f0d7ff88}
-#arena .crew-mini i.used{opacity:.35;background:#443454}
+#arena .foe:has(.crew-count)>div{width:168px}
+#arena .foe .stats.dense:has(.crew-count){font-size:16px}
+#arena .foe .stats.dense .ico{width:16px;height:16px}
+#arena .foe .stats:has(.crew-count){justify-content:space-between;gap:4px;font-variant-numeric:tabular-nums}
+#arena .foe .stats:has(.crew-count) .stat{gap:3px}
+#arena .crew-count{color:#d698ff;font-weight:800}
+#arena .crew-count .ico{width:21px;height:21px}
+#arena .tools .meta-line,#arena .tools .ping{white-space:nowrap;font-variant-numeric:tabular-nums}
+#arena .tools .ping{flex:none;color:#eee3fc;margin-right:4px}
+#arena #band.gang-side{top:26px;padding:8px 0 10px;border:1px solid #9163b5;border-radius:16px;background:linear-gradient(#422257,#211431 75%);box-shadow:0 6px 20px #08041075}
+#band.gang-side .label{color:#f3d9ff;gap:8px}
+#band.gang-side .label:before,#band.gang-side .label:after{display:none}
+#band.gang-side .row{margin:8px 0}
+#band.gang-side .sub,#band.gang-side .btn-summon{font-size:15px;padding:6px 10px;margin:2px 3px 0}
+#band.gang-side .sub{background:#53316c;border-color:#c08ce4;color:#fff4ff}
+#band.gang-side .sub:hover{background:#714391}
+#band .crew-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:7px;padding:0 10px;justify-items:center}
+#band .crew-grid .card:nth-child(n){margin:0;width:min(100%,92px);position:relative;box-shadow:0 0 0 1px #b783cc;overflow:visible}
+#band .crew-grid.compact{grid-template-rows:repeat(2,1fr);gap:8px 6px}
+#band .crew-grid.compact .card{height:60px;max-width:96px;aspect-ratio:auto;background:#170f21;border-radius:7px}
+#band .crew-grid.compact img{object-fit:cover;object-position:50% 23%}
+#band .crew-grid .card.ready{box-shadow:0 0 0 2px #ffc268}
+#band .crew-grid .card.spent{filter:none;opacity:1}
+#band .crew-grid .spent img{filter:grayscale(1) brightness(.62)}
+#band .crew-mark{position:absolute;right:-3px;bottom:-3px;width:21px;height:21px;display:grid;place-items:center;border-radius:50%;border:1px solid #ffce7e;background:#381e23;color:#ffc268;font:700 15px/1 sans-serif;pointer-events:none}
+#band .crew-grid:has(:nth-child(9)) .crew-mark{width:17px;height:17px;font-size:12px}
+#band .crew-mark .ico{width:14px;height:14px}
+#band .spent .crew-mark{color:#fff;border-color:#d1bdd9;background:#463d51}
+#band .crew-grid .card:is(:hover,:focus-visible){outline:3px solid white;outline-offset:1px}
 #arena .foe{padding:6px 10px;border-radius:16px;transition:background .16s,opacity .18s,filter .18s}
 #arena .foe .name{font-size:21px}
 #arena .foe .stats{gap:14px;font-size:18px}
@@ -371,6 +397,9 @@ article.drawer h2{margin:0 44px 14px 0;text-align:left}
 .drawer-sec h4{margin:0 0 10px;font:700 14px "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:1.2px;color:#ffb978}
 .drawer-sec .row{justify-content:flex-start;gap:10px;flex-wrap:wrap}
 .drawer-sec .card img{height:132px}
+.journal-drawer{overflow-anchor:none;scrollbar-gutter:stable}
+.journal-list:empty::before{content:'Пока событий нет.'}
+.journal-list .j-row>img[data-id]{width:41px;object-fit:contain}
 .journal-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .j-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#1a1127bb;border:1px solid #593b7544;cursor:pointer;transition:background .12s,border-color .12s}
 .j-row:hover{background:#2a1b40;border-color:#ffa95888}
@@ -501,4 +530,20 @@ img[data-trait]{cursor:zoom-in}
 .legend-options label{display:flex;align-items:center;gap:8px;padding:6px;color:#f6edf9;font-size:16px;cursor:pointer}
 .legend-options label:hover{background:#ffffff12}
 #shade .legend-options input{width:19px;height:19px;flex-shrink:0;accent-color:#ff9447}
+
+#arena .avatar .rlyeh{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:9px;white-space:nowrap;color:#a6ffe4;background:#073338;border:1px solid #5ae6bb;box-shadow:0 2px 6px #080510;font:700 15px/1.2 "Segoe UI",sans-serif}
+#arena #self .rlyeh{font-size:18px;padding:3px 10px}
+.rlyeh-info{color:#97f5d7;margin:8px 0;font-size:18px}
+.rlyeh-info .ico{margin-right:8px;vertical-align:middle}
+#arena #turn.final-turn{border-color:#ff8556}
+#arena #turn.final-turn .turn-owner{background:#ff904e;color:#260f18}
+#arena #turn.final-turn .turn-owner span{font-size:22px}
+#arena #final-alert[hidden]{display:none!important}
+#final-alert:not([hidden]){position:absolute;z-index:90;pointer-events:none;display:flex;align-items:center;gap:18px;top:122px;left:50%;transform:translateX(-50%);background:linear-gradient(110deg,#481831,#29142e);color:#fff3dc;border:2px solid #ff935b;border-radius:14px;box-shadow:0 6px 24px #080410b5;padding:5px 24px;font:600 19px/1.35 "Segoe UI",sans-serif;text-align:center;white-space:nowrap}
+#final-alert strong{display:block;color:#ffb467;font:italic 26px/1.2 Impact,"Arial Black",sans-serif;text-transform:uppercase}
+
+#reading-note:not([hidden]){position:absolute;z-index:12;left:18px;bottom:15px;display:grid;gap:6px;padding:7px;background:#1a102a;border:1px solid #9668b4;border-radius:12px;box-shadow:0 6px 25px #07041099}
+#reading-note button{font:600 16px/1.2 "Segoe UI",sans-serif;border:1px solid #9064ab;border-radius:7px;background:#37204a;color:#fff4ff;padding:10px 14px}
+#reading-note.urgent #reading-back{background:#ffb258;border-color:#ffc882;color:#23132e}
+#reading-note button:is(:hover,:focus-visible){outline:2px solid #ffe6ad}
 </style><script src="client.js"></script></html>

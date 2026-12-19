@@ -361,10 +361,10 @@ for(let i=0;i<32;i++)test('Беспредел '+(i<26?String.fromCharCode(65+i):
  }
 })
 
-test('Кот Чернокот заменяется Лордом Чернолордом, свойство уходит при получении легенды',()=>{
+test('Константин оставляет Кота в игре, свойство уходит при получении легенды',()=>{
  const [g,a]=setup();g.destroyed=Array.from({length:12},(_,i)=>36158+i).filter(x=>x!==36165)
- cast(g,1620);assert(a.temp>=58&&a.temp<=65);assert.equal(a.deck.at(-1),36165)
- assert(!a.played.includes(1620));assert(g.destroyed.includes(1620));assert.equal(a.power,5)
+ cast(g,1620);assert(a.temp>=58&&a.temp<=65);assert(!a.deck.includes(36165))
+ assert(a.played.includes(1620));assert(!g.destroyed.includes(1620));assert.equal(a.power,5)
  a.power=8;send(g,0,'buy',{id:1621});assert.equal(a.temp,null)
 })
 test('Палочка-расчленялочка не применяет групповую атаку к владельцу',()=>{
@@ -783,4 +783,150 @@ test('Настройки Братства · исключение легенд, 
  assert(!g.legends.includes(1612)&&!g.legends.includes(1625));assert.equal(g.bag.length,17)
  for(const [i,id] of [[1,1726],[2,1719],[0,1730]]){assert.equal(g.turn,i);send(g,i,'gang',{id})}
  assert.equal(g.turn,1);assert.equal(g.drafting,false)
+})
+
+test('Кот заменяется только Лордом Чернолордом',()=>{
+ const [g,a]=setup();g.destroyed=Array.from({length:12},(_,i)=>36158+i).filter(x=>x!==36162)
+ cast(g,1620);assert.equal(a.deck.at(-1),36162);assert(!a.played.includes(1620))
+ assert(g.destroyed.includes(1620));assert.equal(a.power,4)
+})
+test('Нунчаки · дубль отражён фамильяром, повтор и мощь достаются защитнику',()=>{
+ const [g,a,b]=setup();b.hand=[36427];cast(g,1623)
+ dice([2,2,1,2],cmd=>cmd(g,1,{action:'answer',index:1}))
+ assert.deepEqual([a.hp,b.hp,a.power,b.power],[13,20,2,2])
+ assert.deepEqual(a.thisTurn,[1623]);assert.deepEqual(a.played,[1623])
+})
+test('Меч · дубль отражён, вторая атака заканчивается до повтора защитника',()=>{
+ const [g,a,b]=setup();b.hand=[36427];cast(g,1616)
+ dice([2,2,1,2,1,3,2,3],cmd=>cmd(g,1,{action:'answer',index:1}))
+ assert.deepEqual([a.hp,b.hp,a.hand.length,b.hand.length],[7,17,1,2])
+ assert.deepEqual(a.thisTurn,[1616])
+})
+test('Беспредел Q при пополнении не даёт приз и убийство выбирающему цель',()=>{
+ const [g,a,b]=setup();a.hp=2;g.tokens=1;g.bag=[32];g.market[0]=36112
+ event(g,36416);assert.equal(a.deaths,1);assert.equal(g.prize,-1);assert.equal(b.kills,0)
+})
+test('Беспредел Q сыгран игроком · двойное убийство не даёт немедленного обмена приза',()=>{
+ const [g,a,b,c]=setup(3);a.crew=[1711];b.hp=c.hp=4;g.bag=[32,31];g.tokens=2
+ g.market[0]=36112;g.events=[36416];cast(g,36432);reply(g,0)
+ assert(!g.pending);assert.equal(g.prize,0);assert.equal(a.kills,2)
+})
+test('Замок · закрытую легенду нельзя купить до смены хода',()=>{
+ const [g,a]=setup();g.legends=[1613,1614,1615];cast(g,1621);reply(g,1);reply(g,0)
+ a.power=20;assert(!E.view(g,0).legend);assert.throws(()=>send(g,0,'buy',{id:1614}))
+ send(g,0,'end');assert.equal(E.view(g,1).legend,1614)
+})
+test('Замок · оставленная открытая легенда доступна',()=>{
+ const [g,a]=setup();g.legends=[1613,1614];cast(g,1621);reply(g,0)
+ a.power=20;send(g,0,'buy',{id:1613});assert(a.discard.includes(1613))
+})
+test('Горькая попка · Билли Адиш первым меняет руку',()=>{
+ const [g,a,b]=setup();a.hand=[36003];b.deck=[36121];strike(g,1739)
+ assert.equal(a.hand.length,4);assert.deepEqual(a.discard,[36003]);assert.deepEqual(b.deck,[36121])
+})
+test('Билли после чужой карты уже не первый',()=>{
+ const [g,a,b]=setup();a.hand=[36003];b.deck=[36001];strike(g,1739);cast(g,36121)
+ assert.deepEqual(a.hand,[36003]);assert.equal(a.actions,2)
+})
+test('Подглядор раскрывает новый верх из сброса до выбора вложенной магии',()=>{
+ const [g,a,b]=setup();a.crew=[1736];b.deck=[36005];b.discard=[36137];cast(g,36005)
+ assert.equal(E.view(g,0).people[1].topCard,36137);reply(g,0)
+ assert.deepEqual(b.deck,[36137]);assert.deepEqual(b.discard,[36005])
+})
+test('Беспредел O с руки через фамильяра · убийство засчитывается сыгравшему беспредел',()=>{
+ const [g,a,b]=setup();g.events=[36414];b.hand=[36104];b.hp=5;g.tokens=1;g.bag=[32]
+ cast(g,36432);reply(g,1)
+ assert.equal(b.deaths,1);assert.equal(a.kills,1);assert.equal(g.prize,0)
+})
+test('Беспредел O с барахолки · жетон для убийцы не выдаёт легенду самому погибшему',()=>{
+ const [g,a,b]=setup();b.hand=[36104];b.hp=5;g.tokens=1;g.bag=[34]
+ const before=[...g.legends];event(g,36414)
+ assert.equal(b.deaths,1);assert.deepEqual(g.legends,before);assert.equal(g.prize,-1)
+})
+test('Беспредел Q · отражение насмерть сохраняет настоящего убийцу',()=>{
+ const [g,a,b]=setup();a.deck=Array(5).fill(36427);b.hp=5;g.tokens=1;g.bag=[32]
+ g.market[0]=36104;event(g,36416);reply(g,1)
+ assert.equal(b.deaths,1);assert.equal(a.kills,1);assert.equal(g.prize,0)
+})
+test('Контроль разума · дубль Катюши повторяет атаку без присвоения магангстера',()=>{
+ const [g,a,b]=setup();b.crew=[1721];cast(g,1619)
+ dice([1,1,1,2],cmd=>{cmd(g,0,{action:'answer',index:1});cmd(g,0,{action:'answer',index:1})})
+ assert.equal(b.hp,10);assert.deepEqual(b.crew,[1721]);assert.deepEqual(a.crew,[])
+})
+test('Катюша · сброс врага позволяет направить уничтоженную карту через Р’льех',()=>{
+ const [g,a,b]=setup();a.discard=[36003];a.deck=[36151];b.hand=[36001];a.crew=[1721]
+ dice([3,5],cmd=>cmd(g,0,{action:'strike',index:0,target:1}));reply(g,1)
+ assert.deepEqual(b.discard,[36001,36003]);assert.deepEqual(a.discard,[])
+})
+test('Два порога банды 1730 · четыре карты дают ровно два призыва',()=>{
+ const [g,a]=setup();a.gang=1730;a.hide=[1731,1733,1734];a.played=[1613,1614]
+ send(g,0,'summon',{id:1731});assert.throws(()=>send(g,0,'summon',{id:1733}))
+ a.played.push(1615,1616);send(g,0,'summon',{id:1733})
+ assert.throws(()=>send(g,0,'summon',{id:1734}));assert.deepEqual(a.crew,[1731,1733])
+})
+test('Беспредел R · повторно применяет свойства обменянных жетонов',()=>{
+ const [g,a,b]=setup();a.skulls=[3];b.skulls=[6];a.deaths=b.deaths=1
+ const before=g.weak;E.runDev(g,0,{op:'mayhem',id:36417})
+ assert.equal(g.weak,before-3);assert.deepEqual([...a.skulls,...b.skulls].sort(),[3,6])
+ for(const p of [a,b])assert.equal(p.discard.length,p.skulls[0]===3?2:1)
+})
+test('Взята последняя легенда · до конца хода можно доиграть руку',()=>{
+ const [g,a]=setup();g.legends=[1613];a.power=20;send(g,0,'buy',{id:1613})
+ cast(g,36103);assert.equal(g.phase,'play');send(g,0,'end');assert.equal(g.phase,'end')
+ assert.equal(g.results.find(r=>r.name===a.name).legends,1)
+})
+test('Шальная магия · временная Сумка даёт четвёртую карту для второго призыва',()=>{
+ const [g,a,b]=setup();a.gang=1730;a.hide=[1731,1734];a.played=[36103,36103,1613]
+ send(g,0,'summon',{id:1731});b.deck=[36137];a.deck=[36103];a.hp=10
+ cast(g,36005);assert.match(g.pending.prompt.title,/4\/4/);reply(g,1)
+ assert.deepEqual(a.crew,[1731,1734]);assert.equal(a.summoned,2)
+ assert.equal(a.hp,10+E.cost[36103]);assert.deepEqual(b.discard,[36137]);assert.deepEqual(a.deck,[36103])
+})
+test('Горькая попка · третий тип учитывается только до возврата на верх',()=>{
+ const [g,a,b]=setup();a.gang=1726;a.hide=[1728];a.played=[36103,36139];b.deck=[36137]
+ strike(g,1739);assert.match(g.pending.prompt.title,/Три типа/);reply(g,0)
+ assert.deepEqual(b.deck,[36137]);assert(!E.view(g,0).summonInfo.ready);assert.deepEqual(a.crew,[1739])
+})
+test('Щит не забирает со стола одноимённую карту при атаке с барахолки',()=>{
+ const [g,a,b]=setup();g.events=[36416];a.played=[36104];g.market[0]=36104;b.hand=[1639]
+ cast(g,36432);reply(g,0);reply(g,1)
+ assert(!g.pending);assert(a.played.includes(36104));assert.deepEqual(b.discard,[1639]);assert.equal(b.hp,20)
+})
+test('Два дубля меча · отдельный повтор у каждого игрока',()=>{
+ const [g,a,b]=setup();b.hand=[36427];cast(g,1616)
+ dice([1,1,2,2,1,2,2,1,1,2,2,1],cmd=>cmd(g,1,{action:'answer',index:1}))
+ assert.deepEqual([a.hp,b.hp,a.hand.length,b.hand.length],[12,10,2,2])
+ assert.deepEqual(a.thisTurn,[1616,1616])
+})
+test('Р’льех виден всем, скрытые зоны владельца закрыты',()=>{
+ const [g,a,b]=setup(2,false)
+ for(const zone of [a.hand,a.deck,a.discard,a.played]){
+  zone.push(36151)
+  for(const i of [0,1])assert.equal(E.view(g,i).rlyehOwner,0)
+  zone.pop()
+ }
+ assert.equal(E.view(g,0).rlyehOwner,-1)
+ b.hand=[36151]
+ const v=E.view(g,0);assert.equal(v.rlyehOwner,1);assert(!v.people[1].hand&&!v.people[1].deck)
+})
+test('Р’льех остаётся у владельца во время чужой Шальной магии',()=>{
+ const [g,a,b]=setup();b.deck=[36151];b.hand=[36103];b.hp=1;g.bag=[19];g.tokens=1
+ b.hand.push(36104,36105,36108,36109)
+ cast(g,36005);assert(g.pending);assert.equal(E.view(g,0).rlyehOwner,1)
+ for(let i=0;i<3&&g.pending;i++)reply(g,0)
+ assert(!g.pending);assert.equal(E.view(g,0).rlyehOwner,1)
+})
+for(const dlc of [false,true])test('Последний жетон · доигрываем ход, затем финал · '+(dlc?'дополнение':'база'),()=>{
+ const [g,a,b]=setup(2,dlc);g.tokens=1;g.bag=[32];b.hp=1
+ cast(g,36104);assert.equal(g.phase,'play')
+ for(const i of [0,1])assert.equal(E.view(g,i).finalTurn,true)
+ cast(g,36103);assert.equal(g.log.filter(l=>l.k==='finalTurn').length,1)
+ send(g,0,'end');if(!dlc){assert.equal(g.choice,'prize');send(g,0,'discard',{index:0})}
+ assert.equal(g.phase,'end');assert.equal(g.turn,0)
+})
+test('Возврат жетона после исчерпания запаса не отменяет последний ход',()=>{
+ const [g,a,b]=setup(2,false);g.tokens=1;g.bag=[6];b.hp=1;a.hp=25;a.skulls=[3];a.deaths=1
+ cast(g,36104);cast(g,36125);if(g.pending)reply(g,0)
+ assert.equal(g.tokens,1);assert(g.finalTurn);send(g,0,'end');send(g,0,'discard',{index:0})
+ assert.equal(g.phase,'end')
 })
