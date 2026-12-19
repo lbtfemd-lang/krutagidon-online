@@ -1,0 +1,386 @@
+'use strict'
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const E=require('./engine')
+const send=(g,i,action,fields)=>E.command(g,i,{action,...fields})
+const reply=(g,index=0,i=g.pending.prompt.to)=>send(g,i,'answer',{index})
+const cast=(g,c,target=1)=>{g.people[g.turn].hand.unshift(c);send(g,g.turn,'play',{index:0,target})}
+function setup(n=2,dlc=true){
+ const g=E.create(Array.from({length:n},(_,i)=>({name:'P'+i,avatar:i})),{first:0,dlc})
+ for(const p of g.people){
+  if(dlc)send(g,p.i,'gang',{id:[1710,1713,1719,1726,1730][p.i]})
+  else send(g,p.i,'pick',{id:p.offers[0]})
+  p.trait=null;p.hand=[];p.deck=Array(10).fill(36001);p.discard=[]
+ }
+ g.events=[];g.main=Array(10).fill(36103);g.market=Array(5).fill(36103)
+ return [g,...g.people]
+}
+function event(g,c){g.market.pop();g.main.push(c);send(g,g.turn,'end')}
+function strike(g,c){const a=g.people[0];a.crew.push(c);send(g,0,'strike',{index:a.crew.length-1,target:1})}
+test('Палочка через Шальную магию позволяет выбрать себя и добрать две карты после смерти',()=>{
+ const [g,a,b]=setup(2,false);b.deck=[36006];a.hp=1;g.bag=[4];g.tokens=1
+ cast(g,36005);reply(g,0)
+ assert.equal(a.hp,11);assert.equal(a.hand.length,2);assert.equal(g.prize,-1);assert.deepEqual(b.discard,[36006])
+})
+test('Горькая попка возвращает постоянку, Шальная магия оставляет её у разыгравшего',()=>{
+ const [g,a,b]=setup();b.deck=[36126];a.hp=10
+ strike(g,1739);assert.equal(a.hp,13);assert.deepEqual(b.deck,[36126]);assert.deepEqual(a.field,[])
+ cast(g,36005);assert.deepEqual(a.field,[36126]);assert.equal(b.deck.length,0)
+})
+test('Подглядор видит следующий верх до второго выбора, остальные руки и скрытые колоды закрыты',()=>{
+ const [g,a,b]=setup(3);a.crew=[1736];b.deck=[36112,36005];cast(g,36005)
+ const v=E.view(g,0);assert.equal(v.people[1].topCard,36112)
+ assert(!v.people[1].deck&&!v.people[1].hand&&!v.pending)
+ assert(!E.view(g,2).people[1].topCard);reply(g,0)
+ assert.equal(a.power,2)
+})
+test('Орудие декапитализации раскрывает полную руку и наносит урон за каждую легенду',()=>{
+ const [g,a,b]=setup();b.hand=[1621,36001];cast(g,1624)
+ assert.equal(b.hp,10);assert.equal(a.hand.length,1)
+ for(const x of b.hand)assert(E.view(g,0).log.some(l=>l.c===x))
+})
+test('Защита отменяет раскрытие руки',()=>{
+ const [g,a,b]=setup();b.hand=[1621,36120];cast(g,1624);reply(g,1)
+ assert.equal(b.hp,20);assert(!g.log.some(l=>l.c===1621))
+})
+test('Катюша реагирует на сброс с верха колоды',()=>{
+ const [g,a,b]=setup();a.crew=[1721];a.discard=[36003];cast(g,36128);reply(g,1);reply(g,1)
+ assert.deepEqual(b.discard,[36001]);assert.deepEqual(g.destroyed,[36003])
+})
+test('Щит забирает атакующую постоянку и сам уничтожается',()=>{
+ const [g,a,b]=setup();a.field=[1638];b.hand=[1639];send(g,0,'activate');reply(g,1);reply(g,1)
+ assert.deepEqual(a.field,[]);assert.deepEqual(b.hand,[1638]);assert.deepEqual(g.destroyed,[1639]);assert.equal(b.hp,20)
+})
+test('Щит не забирает магангстера',()=>{
+ const [g,a,b]=setup();b.hand=[1639];strike(g,1704);reply(g,1)
+ assert.deepEqual(b.discard,[1639]);assert.deepEqual(a.crew,[1704]);assert(!g.pending)
+})
+test('Скейт пересчитывает урон по сбросу новой цели и допускает защиту',()=>{
+ const [g,a,b,c]=setup(3);b.hand=[1629];b.discard=[36107,36120];c.discard=[36120];c.hand=[36106]
+ cast(g,36111);reply(g,1);reply(g,1);assert.equal(g.pending.prompt.to,2);reply(g,0);assert.equal(c.hp,18)
+})
+test('Фамильяр отражает исходный урон без второй защиты',()=>{
+ const [g,a,b]=setup();a.hand=[36120];b.hand=[36427];b.discard=[36107,36120]
+ cast(g,36111);reply(g,1);assert.equal(a.hp,16);assert(!g.pending)
+})
+test('Беспредел C раскрывает верхние карты, затем передаёт дорогую',()=>{
+ const [g,a,b]=setup();b.deck=[36112];event(g,36402)
+ assert.deepEqual(a.discard,[36112]);assert(g.log.some(l=>l.c===36001));assert(g.log.some(l=>l.c===36112))
+})
+test('Беспредел Q воспроизводит раскрытие руки без добавления мощи',()=>{
+ const [g,a,b]=setup();g.market[0]=36143;a.deck=Array(5).fill(36103)
+ event(g,36416);assert.equal(a.hp,15);assert.equal(b.power,0);assert.equal(g.log.filter(l=>l.c===36103).length,5)
+})
+test('Беспредел O разрешает выбрать защиту от своей атаки',()=>{
+ const [g,a,b]=setup();b.hand=[36104,36120];event(g,36414);reply(g,1)
+ assert.equal(b.hp,20);assert.deepEqual(b.discard,[36120])
+})
+test('Одновременный сброс принимает ответы в любом порядке, переживает сохранение и не открывает чужой выбор',()=>{
+ const [g,a,b]=setup();a.deck=[36103,36003,36003,36003,36003];b.hand=[36112,36001]
+ event(g,1610)
+ assert.deepEqual(E.view(g,0).decision.options.map(o=>o.card),[36003,36103])
+ assert.deepEqual(E.view(g,1).decision.options.map(o=>o.card),[36112,36001])
+ reply(g,1,0);assert.throws(()=>reply(g,1,0));assert(!E.view(g,1).people[0].discard.length)
+ const h=JSON.parse(JSON.stringify(g));reply(h,0,1)
+ assert.equal(h.people[0].hp,15);assert.equal(h.people[1].hp,13);assert.equal(h.legends.length,29)
+})
+test('Беспредел R возвращает секретику право повторного раскрытия',()=>{
+ const [g,a]=setup();a.skulls=[35];a.deaths=1;a.secretUsed=true;a.revealed=[35]
+ event(g,36417);assert.equal(a.secretUsed,false);assert.deepEqual(a.revealed,[]);assert.deepEqual(E.view(g,1).people[0].skulls,[-1])
+})
+test('Ранги фруктов соответствуют порядку на картах',()=>{
+ const [g,a]=setup();a.gang=1735;a.hide=[1736,1737,1738,1739,1740]
+ for(let j=0;j<5;j++)cast(g,36005,null)
+ assert.deepEqual(a.crew,[1738,1737,1740,1736,1739])
+})
+test('Доктор Выпил удваивает заработанную мощь с учётом уже оплаченной покупки',()=>{
+ const [g,a]=setup(2,false);cast(g,36103);send(g,0,'buy',{id:36005});cast(g,36169);cast(g,36001)
+ assert.equal(a.power,5)
+})
+test('Конец игры позволяет выбрать порядок получения и уничтожения палочек',()=>{
+ for(const first of [30,40]){
+ const [g,a]=setup();a.skulls=[30,40];a.deaths=2;a.deck=[36003,36000];g.tokens=0;g.bag=[]
+ send(g,0,'end');const opts=g.pending.prompt.options;reply(g,opts.findIndex(x=>x.token===first))
+ assert.equal(g.phase,'end');assert.equal(g.results.find(r=>r.name===a.name).points,first===30?-6:-7)
+ }
+})
+test('Раздача дефицитных палочек начинается со следующего за активным игрока',()=>{
+ const [g,a,b,c]=setup(3);g.turn=1;b.thisTurn=[];b.actions=0;b.triggered=[];g.weak=1
+ cast(g,36149,2);assert.deepEqual(c.discard,[36000]);assert.deepEqual(a.discard,[])
+})
+
+test('Смупсень и Недостача Одномуда Вума дают выбор между 10 и 2',()=>{
+ for(const index of [0,1]){
+ const [g,a,b]=setup();a.crew=[1718];a.field=[1622];strike(g,1714)
+ assert.deepEqual(g.pending.prompt.options.map(o=>o.label),['10 урона','2 урона'])
+ reply(g,index);assert.equal(b.hp,index?18:10)
+ }
+})
+test('Щит не дублирует карту из чужой колоды',()=>{
+ const [g,a,b]=setup();b.hand=[1639];b.deck=[36104];cast(g,36005);reply(g,1);reply(g,1)
+ assert.deepEqual(b.hand,[36104]);assert(!b.discard.includes(36104))
+})
+test('Королева Клитория не отдаёт приз, которого не было до убийства',()=>{
+ const [g,a,b]=setup();a.crew=[1711];b.hp=2;g.bag=[31];g.tokens=1;cast(g,36104)
+ assert(!g.pending);assert.equal(g.prize,0)
+})
+test('Некромантика обменивает секретики лицом вниз и сбрасывает статус раскрытия',()=>{
+ const [g,a,b]=setup();a.skulls=[35];a.deaths=1;a.secretUsed=true;a.revealed=[35]
+ b.skulls=[37];b.deaths=1;b.revealed=[37];a.field=[36132];cast(g,36110);reply(g,1)
+ assert.deepEqual(a.skulls,[37]);assert.deepEqual(b.skulls,[35])
+ assert.deepEqual(E.view(g,0).people[1].skulls,[-1]);assert.deepEqual(E.view(g,1).people[0].skulls,[-1])
+})
+test('При самоубийстве жетон 34 награждает самого погибшего',()=>{
+ const [g,a]=setup();g.tokens=1;g.bag=[34];g.legends=[1613];E.hit(g,a,20,a)
+ assert.equal(a.deck[0],1613);assert.equal(a.kills,0);assert.equal(g.prize,-1)
+})
+test('Атака справа и слева не дублирует единственного врага',()=>{
+ const [g,a,b]=setup(2,false);cast(g,36131);assert.equal(b.hp,15)
+})
+
+for(const buy of [true,false])test('Сундук Золотаря сразу разыгрывается '+(buy?'при покупке':'при получении за жетон'),()=>{
+ const [g,a]=setup()
+ if(buy){g.legends=[1632,1613,1614];a.power=8;send(g,0,'buy',{id:1632})}
+ else {g.legends=[1613,1614,1632];g.bag=[45];g.tokens=1;a.hp=1;cast(g,36006,0)}
+ assert(a.thisTurn.includes(1632));assert(g.log.some(l=>l.msg.startsWith('Кубики')))
+ assert(!a.discard.includes(1632));assert(!a.deck.includes(1632))
+})
+test('Каждый из 50 жетонов позволяет завершить возрождение',()=>{
+ for(let k=0;k<50;k++){
+  const [g,a]=setup(2,k>=20);a.hand=[36003,36001];a.discard=[36003,36001];g.tokens=1;g.bag=[k];a.hp=1;cast(g,36006,0)
+  for(let n=0;g.pending&&n<20;n++)reply(g)
+  assert(!g.pending&&a.hp>0&&a.hp<=25,'жетон '+k)
+ }
+})
+
+// A reproducible die stream only in this test module, never in the server or requests.
+function dice(faces,fn){
+ const crypto=require('node:crypto'),path=require.resolve('./engine'),old=require.cache[path]
+ const previous=crypto.randomInt,queue=[...faces]
+ let local
+ try{
+  crypto.randomInt=n=>{if(n!==6)return previous(n);assert(queue.length,'Лишний бросок');return queue.shift()-1}
+  delete require.cache[path];local=require(path)
+ }finally{crypto.randomInt=previous;require.cache[path]=old}
+ fn(local.command)
+ assert.deepEqual(queue,[])
+}
+test('Беспредел с рынка не присуждает главный приз',()=>{
+ const [g,a,b]=setup(2,false);b.hp=2;g.bag=[9];g.tokens=1;event(g,36421)
+ assert.equal(b.hp,20);assert.equal(g.prize,-1);assert.equal(a.kills,0)
+})
+test('Разыгранный из сброса беспредел засчитывает убийство и главный приз',()=>{
+ const [g,a,b]=setup(2,false);b.hp=2;g.events=[36421];g.bag=[9];g.tokens=1
+ cast(g,36163);reply(g,1);assert.equal(b.hp,20);assert.equal(g.prize,0);assert.equal(a.kills,1)
+})
+test('Все верхние карты видны до первого решения о сбросе',()=>{
+ const [g,a,b,c]=setup(3);b.deck=[36112];c.deck=[36108];cast(g,36128)
+ const view=E.view(g,0);for(const id of [36112,36108])assert(view.log.some(l=>l.c===id))
+ reply(g,1);reply(g,0);assert.deepEqual(b.discard,[36112]);assert.deepEqual(c.deck,[36108])
+})
+test('Два ствола предлагают вторую цель после возрождения первой',()=>{
+ const [g,a,b,c]=setup(3);b.hp=3;g.tokens=1;g.bag=[32];cast(g,1615)
+ assert.equal(E.view(g,0).people[1].hp,20);reply(g,0);assert.equal(b.hp,15);assert.equal(a.kills,1)
+})
+test('Легендарный замок позволяет задать нижнюю карту для бесплатного получения',()=>{
+ const [g,a]=setup();g.legends=[1613,1614,1615,1617];cast(g,1621);reply(g,1);reply(g,0)
+ assert.deepEqual(g.legends,[1614,1617,1615,1613])
+})
+test('Приз обязывает сбросить карту даже при неполном доборе',()=>{
+ const [g,a]=setup(2,false);g.prize=0;a.deck=[36001,36003];send(g,0,'end')
+ assert.equal(g.choice,'prize');send(g,0,'discard',{index:1});assert.equal(a.hand.length,1)
+})
+test('Жетон с легендой стоит всего −6, базовые штрафы складываются',()=>{
+ const [,p]=setup();p.deaths=1;p.skulls=[45];assert.equal(E.score(p).points,-6)
+ p.deaths=2;p.skulls=[9,18];assert.equal(E.score(p).points,-12)
+})
+test('Два дубля меча вызывают ещё два полных розыгрыша, затем срабатывает болото',()=>{
+ const [g,a,b]=setup();a.hand=[1616];a.field=[36156];b.hp=25
+ dice([1,1,2,2,1,2,1,2,1,2,1,2],cmd=>cmd(g,0,{action:'play',index:0,target:1}))
+ assert.equal(b.hp,7);assert.equal(a.hand.length,4);assert.deepEqual(a.thisTurn,[1616,1616,1616])
+ assert.deepEqual(a.played,[1616])
+})
+test('Беспредел О при дубле меча запускает полный розыгрыш против врага',()=>{
+ const [g,a,b]=setup();b.hand=[1616];g.market.pop();g.main.push(36414)
+ dice([1,1,1,2,2,3,1,3],cmd=>cmd(g,0,{action:'end'}))
+ assert.equal(b.hp,15);assert.equal(a.hp,11);assert.equal(b.hand.length,2);assert.deepEqual(b.thisTurn,[1616])
+})
+test('Скейт повторяет атаку, а дубль запускает полную карту нунчаков',()=>{
+ const [g,a,b]=setup();b.hand=[1629];cast(g,1623)
+ assert(!g.pending.rolls.length)
+ dice([1,1,1,2],cmd=>cmd(g,1,{action:'answer',index:1}))
+ assert.equal(a.hp,15);assert.equal(b.hp,20);assert.equal(b.power,2);assert.equal(a.power,2)
+})
+test('Отражённая атака с кубиками засчитывает убийство защитнику',()=>{
+ const [g,a,b]=setup();a.hp=2;b.hand=[36427];g.bag=[32];g.tokens=1;cast(g,1627)
+ dice([1,2],cmd=>cmd(g,1,{action:'answer',index:1}))
+ assert.equal(g.prize,1);assert.equal(b.kills,1);assert.equal(a.hp,20)
+})
+test('Против двух защищённых целей нунчаки не бросают кубики',()=>{
+ const [g,a,b,c]=setup(3);b.hand=[36120];c.hand=[36120];cast(g,1623);reply(g,1);reply(g,1)
+ assert(!g.log.some(l=>l.msg.startsWith('Кубики')));assert.equal(a.power,2)
+})
+test('Пробка срабатывает после следующей атаки, один раз',()=>{
+ const [g,a,b]=setup();b.hand=[1628];cast(g,36104);reply(g,1);assert(b.counter)
+ a.hand=[1627];dice([1,3,1,5],cmd=>cmd(g,0,{action:'play',index:0,target:1}))
+ assert.equal(a.hp,14);assert.equal(b.hp,16);assert(!b.counter);cast(g,36104);assert.equal(a.hp,14)
+})
+test('Бубенцы дают закрытую легенду снизу за 9, скидка приза не влияет',()=>{
+ for(const n of [8,9]){
+  const [g,a]=setup();g.prize=0;g.legends=[1621,1613];a.hand=[1611]
+  dice([3,n-3],cmd=>cmd(g,0,{action:'play',index:0}))
+  const idx=g.pending.prompt.options.findIndex(x=>x.card===999)
+  assert.equal(idx>=0,n===9);reply(g,Math.max(idx,0))
+  if(n===9){assert.equal(a.deck[0],1613);assert.deepEqual(g.legends,[1621])}
+ }
+})
+test('Контроль разума требует пожертвовать своего магангстера для атаки Королевы',()=>{
+ const [g,a,b]=setup();b.crew=[1733];cast(g,1619);assert.equal(b.hp,20)
+ a.crew=[1711];cast(g,1619);reply(g,1);reply(g,1)
+ assert.equal(b.hp,15);assert(!a.crew.length);assert.deepEqual(b.crew,[1733]);assert.deepEqual(b.discard,[36000])
+})
+
+test('Драконьи яйца считаются защитой в сбросе, с руки защищаться ими нельзя',()=>{
+ const [g,a,b]=setup();b.hand=[36126];b.discard=[36126];cast(g,36111)
+ assert.equal(b.hp,18);assert(!g.pending)
+ cast(g,36126);a.crew=[1717];send(g,0,'strike',{index:0,target:1});assert.equal(b.deck.length,7)
+})
+test('Сначала смерть от посоха и уничтожение из сброса, затем вялая палочка',()=>{
+ const [g,a,b]=setup(2,false);b.hp=2;g.bag=[16];g.tokens=1;cast(g,36133)
+ assert.equal(b.hp,20);assert.deepEqual(b.discard,[36000]);assert.equal(g.weak,15)
+})
+test('Плетентакли при дубле сбрасывают и добор за смерть',()=>{
+ const [g,a,b]=setup();a.hand=[1627];b.hp=3;g.tokens=1;g.bag=[5]
+ dice([2,2],cmd=>cmd(g,0,{action:'play',index:0,target:1}))
+ assert.equal(b.hp,20);assert.deepEqual(b.discard,[36001]);assert.deepEqual(b.hand,[])
+})
+test('Жетон при перемешивании кладёт вялую палочку в новый сброс',()=>{
+ const [g,a]=setup();a.skulls=[49];a.deaths=1;a.deck=[];a.discard=[36103];cast(g,36106)
+ assert.deepEqual(a.hand,[36103]);assert.deepEqual(a.discard,[36000])
+})
+test('Пшик владельца даёт мощь, заимствованный не даёт',()=>{
+ const [g,a,b]=setup();a.skulls=[32];a.deaths=1;b.deck=[36003];cast(g,36005);assert.equal(a.power,0)
+ cast(g,36003);assert.equal(a.power,2)
+})
+test('Неизбежная атака Ктулху сбрасывает защиту без окна ответа',()=>{
+ const [g,a,b]=setup();b.hand=[36120];cast(g,36151)
+ assert.equal(b.hp,20-E.cost[36120]);assert.deepEqual(b.discard,[36120]);assert(!g.pending)
+})
+test('Эффект Гроба Марли не считается смертью и не возвращает остальных в притон',()=>{
+ const [g,a]=setup();a.crew=[1732,1734];a.hp=6;g.tokens=1;g.bag=[34];send(g,0,'sacrifice',{index:0})
+ assert.equal(a.hp,6);assert.deepEqual(a.crew,[1734]);assert.deepEqual(a.skulls,[34]);assert.equal(g.legends.length,30)
+})
+test('У кого больше легенд при равных ПО, тот и выигрывает',()=>{
+ const [g,a,b]=setup();a.deck=[36103,36103];b.deck=[1613];send(g,0,'finish')
+ assert.equal(g.results[0].points,g.results[1].points);assert.equal(g.results[0].name,b.name)
+})
+test('Последний жетон даёт доиграть ход, затем завершается партия',()=>{
+ const [g,a,b]=setup(2,false);g.tokens=1;g.bag=[9];b.hp=2;cast(g,36104);cast(g,36001)
+ assert.equal(g.phase,'play');send(g,0,'end');send(g,0,'discard',{index:0});assert.equal(g.phase,'end')
+})
+// Expose each base legend between turns. Use real draw, discard and defence paths.
+for(let id=36158;id<=36169;id++)test('Открытие легенды '+id+' между ходами',()=>{
+ const [g,a,b]=setup(2,false)
+ g.lock=true;g.legends=[id,36159];g.market=[36140,36103,36103,36103,36103]
+ a.deck=Array(10).fill(36001);b.deck=[36001,36001,36001,36104,36001]
+ b.hand=[36103,36104,36003];b.field=[36155];b.hp=15
+ send(g,0,'end')
+ for(let j=0;g.pending&&j<15;j++)reply(g)
+ assert(!g.pending);assert.equal(g.turn,1);assert(!g.lock);assert.equal(g.prize,-1)
+ switch(id){
+  case 36158:assert.equal(a.hp,10);assert(b.discard.includes(36001));break
+  case 36159:assert.equal(b.hp,10);assert(b.discard.includes(36000));break
+  case 36160:assert.equal(b.hand.length,2);assert.equal(g.destroyed.length,1);break
+  case 36161:assert.deepEqual(b.discard,[36104]);assert.equal(b.deck.length,4);break
+  case 36162:assert.equal(b.hp,8);break
+  case 36163:assert.equal(b.hand.length,1);assert.deepEqual(b.field,[]);break
+  case 36164:assert.equal(b.hp,9);break
+  case 36165:assert.equal(a.hp,15);break
+  case 36166:assert.deepEqual(b.discard,[36000]);break
+  case 36167:assert.equal(b.hp,15);assert.equal(b.hand.length,3);break
+  case 36168:assert.deepEqual(b.discard,[36000]);break
+  case 36169:assert.deepEqual(b.discard,[36103]);break
+ }
+})
+
+// A–Z and the six DLC events. The next player is B, the previous player
+// is A. B has one attacking card worth three and exactly ten life.
+for(let i=0;i<32;i++)test('Беспредел '+(i<26?String.fromCharCode(65+i):i+1)+' при пополнении барахолки',()=>{
+ const [g,a,b]=setup(2,i>=26),id=i<26?36400+i:1605+i-26
+ b.hp=10;b.hand=[36104];b.deck=Array(8).fill(36103)
+ if(i===11)g.events=[36415,36424]
+ if(i===13)b.discard=[36001,1604]
+ if(i===16)g.market[0]=36104
+ if(i===17){b.skulls=[5];b.deaths=1}
+ if(i===22)g.legends=[36162]
+ if(i===25)b.field=[36155]
+ if(i===26){a.skulls=[32];a.deaths=1}
+ if(i===27)b.hp=18
+ if(i===29){g.legends=[1613,1614];b.hp=25}
+ if(i>=30)g.legends=[1613,1614]
+ event(g,id)
+ for(let j=0;g.pending&&j<20;j++){
+  const d=g.pending.prompt
+  if(i===29&&d.to===1)dice([2,3],cmd=>cmd(g,1,{action:'answer',index:1}))
+  else reply(g,([3,9,10,12,18,27,30].includes(i)&&(d.to===1||i===18))?1:0)
+ }
+ assert(!g.pending);assert.equal(g.events.at(-1),id);assert.equal(g.market.length,5)
+ switch(i){
+  case 0:assert.deepEqual(b.discard,[36000]);break
+  case 1:assert.equal(a.hp,14);assert.equal(b.hp,10);break
+  case 2:assert.deepEqual(a.discard,[36103]);assert.equal(b.deck.length,7);break
+  case 3:assert.equal(b.hp,6);assert.deepEqual(g.destroyed,[36104]);break
+  case 4:assert.deepEqual(b.discard,[36000,36000]);break
+  case 5:assert.equal(b.hp,5);assert.deepEqual(b.hand,[36104,36103]);break
+  case 6:assert.equal(b.hp,20);assert.equal(a.hp,10);break
+  case 7:assert.equal(b.hand.length,5);assert.equal(b.deck.length,4);break
+  case 8:assert.deepEqual(b.hand,[36005]);assert.equal(g.magic,14);break
+  case 9:assert.deepEqual(b.discard,[36103]);assert.deepEqual(g.destroyed,[36103]);break
+  case 10:assert.equal(b.hp,23);assert.deepEqual(g.destroyed,[36104]);break
+  case 11:assert.equal(g.events.length,3);assert.equal(b.hp,5);assert.equal(a.deck.at(-1),36000);break
+  case 12:assert.deepEqual(b.hand,[36103]);assert.deepEqual(g.destroyed,[36104]);break
+  case 13:assert.deepEqual(b.discard,[1604]);assert.equal(b.deck.at(-1),36001);break
+  case 14:assert.equal(b.hp,5);assert.equal(b.power,0);break
+  case 15:assert.equal(b.hp,5);assert.equal(a.hp,15);break
+  case 16:assert.equal(a.hp,15);assert.equal(b.hp,10);break
+  case 17:assert.deepEqual(b.skulls,[5]);assert.equal(b.hand.length,2);break
+  case 18:assert.equal(a.hand.length,4);assert.deepEqual(g.destroyed,[36001]);break
+  case 19:assert.equal(a.hand.length,7);break
+  case 20:assert.equal(b.hp,5);assert.deepEqual(b.hand,[36104,36103]);break
+  case 21:assert.equal(b.hp,7);assert.equal(a.hp,20);break
+  case 22:assert.equal(a.hp,13);assert.equal(b.hp,3);break
+  case 23:assert.equal(a.hand.length,7);assert.equal(b.hand.length,1);break
+  case 24:assert.equal(b.deck.at(-1),36000);assert.equal(g.weak,14);break
+  case 25:assert.deepEqual(b.discard,[36155]);assert(!b.field.length);break
+  case 26:assert.equal(a.crew.length,1);assert(!b.crew.length);break
+  case 27:assert.equal(b.hp,10);assert.equal(b.crew.length,1);break
+  case 28:assert.equal(b.crew.length,1);assert(!a.crew.length);break
+  case 29:assert.equal(b.hp,20);assert.equal(b.deck[0],1614);break
+  case 30:assert.equal(a.hand.at(-1),36104);assert.equal(b.deck[0],1614);break
+  case 31:assert.equal(b.hp,7);assert.equal(b.deck[0],1614);assert.deepEqual(b.discard,[36104]);break
+ }
+})
+
+test('Кот Чернокот заменяется Лордом Чернолордом, свойство уходит при получении легенды',()=>{
+ const [g,a]=setup();g.destroyed=Array.from({length:12},(_,i)=>36158+i).filter(x=>x!==36165)
+ cast(g,1620);assert(a.temp>=58&&a.temp<=65);assert.equal(a.deck.at(-1),36165)
+ assert(!a.played.includes(1620));assert(g.destroyed.includes(1620));assert.equal(a.power,5)
+ a.power=8;send(g,0,'buy',{id:1621});assert.equal(a.temp,null)
+})
+test('Палочка-расчленялочка не применяет групповую атаку к владельцу',()=>{
+ const [g,a,b]=setup();g.destroyed=Array.from({length:12},(_,i)=>36158+i).filter(x=>x!==36162)
+ cast(g,1625);assert.equal(a.hp,20);assert.equal(b.hp,13);assert.equal(a.power,2)
+})
+test('Беспредел W в Братстве конца не вызывает базовую атаку',()=>{
+ const [g,a,b]=setup();event(g,36422);assert.equal(a.hp,20);assert.equal(b.hp,20)
+ assert(!g.log.some(l=>l.msg==='Групповая атака'))
+})
+test('Кот Чернокот не позволяет брать вторую копию Вума из коробки',()=>{
+ const [g,a]=setup();a.discard=[36167];g.destroyed=Array.from({length:12},(_,i)=>36158+i).filter(x=>![36167,36166].includes(x))
+ cast(g,1620);assert.equal(g.people[1].hp,16);assert.equal(a.power,6)
+})
+
+test('Палочка-прерывалочка и Плетентакли сохраняют печатную мощь даже при защите',()=>{
+ const [g,a,b]=setup();b.hand=[36120,36120];cast(g,1626);reply(g,1)
+ assert.equal(a.power,2);cast(g,1627);reply(g,1);assert.equal(a.power,5);assert.equal(b.hp,20)
+})

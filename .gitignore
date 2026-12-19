@@ -1,0 +1,6 @@
+data/
+*.tmp
+*.zip
+*.log
+.DS_Store
+Thumbs.db

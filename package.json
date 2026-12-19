@@ -1,0 +1,15 @@
+{
+  "name": "krutagidon-online",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Браузерная версия «Крутагидона» и дополнения «Братство конца» (Radmin VPN)",
+  "scripts": {
+    "start": "node server.js",
+    "local": "node server.js --local",
+    "build": "node build_quick.js",
+    "test": "node rules.test.js && node scenarios.js && node test.js",
+    "test:rules": "node rules.test.js",
+    "test:scenarios": "node scenarios.js",
+    "test:sim": "node test.js"
+  }
+}
