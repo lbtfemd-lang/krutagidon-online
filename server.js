@@ -43,9 +43,9 @@ function api(m){
  let token=host?state.host:key();let s=structuredClone(state)
  s.users.push({key:token,...person(m,s.users),ready:host});s.rev++;save(s);seen.set(token,Date.now());return {key:token}
  }
- if(m.action==='state'&&m.key===state.invite)return {visitor:true,started:!!state.game,full:state.users.length>=5,owner:state.users[0]?.name}
+ if(m.action==='state'&&m.key===state.invite)return {visitor:true,local,seat:local?state.users.length+1:undefined,started:!!state.game,full:state.users.length>=5,owner:state.users[0]?.name}
  check(who>=0||host,'Приглашение недействительно')
- if(host&&who<0)return {setup:true}
+ if(host&&who<0)return {setup:true,local}
  seen.set(m.key,Date.now());ignored.delete(who)
  if(m.action==='recover'){
  check(host&&state.game&&Number.isInteger(m.index)&&m.index>0&&state.users[m.index]&&Date.now()-(seen.get(state.users[m.index].key)||0)>22000,'Место ещё занято')

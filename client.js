@@ -204,10 +204,10 @@ async function send(action,fields={}){
  }
  if(x.visitor){
  if(x.started||x.full)return invalid(x.started?'Партия уже началась.':'За столом уже пять игроков.')
- join(false,x.owner);return
+ join(false,x.owner,x.local,x.seat);return
  }}
  if(x.key){key=x.key;remember();x=await request('state')}
- if(x.setup){join(true);return}
+ if(x.setup){join(true,null,x.local);return}
  if(room?.rev===x.rev&&String(room.offline)===String(x.offline)&&String(room.ignored)===String(x.ignored)){updatePing();return}
  const wasPick=g?.phase==='pick',trait=$('input[name=trait]:checked')?.value
  const keep=editor&&action==='state'&&!x.game
@@ -233,15 +233,15 @@ function updatePing(){
 function avatarForm(name,action,label){
  return '<div class="profileForm"><label for="nick">Имя в игре</label><input id="nick" autocomplete="off" maxlength="16" placeholder="Например, Лиса" value="'+esc(name)+'"><div class="portraits">'+Array.from({length:9},(_,i)=>button(av(i),'select('+i+',this)',selected===i?'focus':'')).join('')+'</div>'+button(label,action,'primary')+'</div>'
 }
-function join(host,owner){
+function join(host,owner,local=false,seat){
  selected=photo;mode=host?'host':'guest'
- page('Radmin VPN','<div class="entry"><div class="art"><div class="logo">Крутагидон</div><p>Эпичные схватки боевых магов</p></div><div class="signup"><h1>'+(host?'Собери компанию':'Войти за стол')+'</h1><p>'+(host?'После создания комнаты ты получишь ссылку для друзей.':'Тебя приглашает '+esc(owner||'хост')+'. Выбери имя и портрет.')+'</p>'+avatarForm(localStorage.getItem('name')||(host?'Колдун':''),'enter()',host?'Создать комнату →':'Присоединиться →')+'</div></div>')
+ page(local?'Локальный тест':'Radmin VPN','<div class="entry"><div class="art"><div class="logo">Крутагидон</div><p>Эпичные схватки боевых магов</p></div><div class="signup"><h1>'+(host?'Собери компанию':'Войти за стол')+'</h1><p>'+(local?(host?'Выбери набор в лобби и добавь игроков в отдельных вкладках.':'Это место № '+seat+'. Войди за стол и нажми «Я готов».'):host?'После создания комнаты ты получишь ссылку для друзей.':'Тебя приглашает '+esc(owner||'хост')+'. Выбери имя и портрет.')+'</p>'+avatarForm(local&&!host?'Игрок '+seat:localStorage.getItem('name')||(host?'Колдун':''),'enter()',host?'Создать комнату →':'Присоединиться →')+'</div></div>')
  $('#nick').select();$('#nick').onkeydown=e=>{if(e.key==='Enter')enter()}
 }
 function select(i,el){selected=i;$('.portraits .focus')?.classList.remove('focus');el.classList.add('focus')}
 function enter(){
  let name=$('#nick').value.trim();if(!name){$('#nick').focus();return toast('Введи имя игрока')}
- photo=selected;localStorage.setItem('name',name);localStorage.setItem('photo',photo);send(editor?'profile':'join',{name,avatar:photo})
+ photo=selected;if(location.port!=='18746'||mode==='host'){localStorage.setItem('name',name);localStorage.setItem('photo',photo)}send(editor?'profile':'join',{name,avatar:photo})
 }
 function editName(){
  let u=room.users[room.who];selected=u.avatar
@@ -252,17 +252,17 @@ function lobby(){
  const {host,users,options,offline,who}=room,me=users[who]
  const waiting=users.filter((u,i)=>!u.ready&&!offline.includes(i)).map(u=>esc(u.name))
  const can=users.length>1&&!offline.length&&!waiting.length
- let text=users.length===1?'Для начала нужен хотя бы один друг.':offline.length?'Нет связи с одним из игроков.':waiting.length?'Ждём готовности · '+waiting.join(', '):'Все готовы. Можно начинать!'
+ let text=users.length===1?(room.local?'Добавь второе место для начала партии.':'Для начала нужен хотя бы один друг.'):offline.length?'Нет связи с одним из игроков.':waiting.length?'Ждём готовности · '+waiting.join(', '):'Все готовы. Можно начинать!'
  let rule=options.dlc?'Братство конца · тест':'Базовая игра'
  let seats=Array.from({length:5},(_,i)=>{
  const u=users[i]
- if(!u)return host?button('<i>+</i>Пригласить','invite()','seat empty'):'<div class="seat empty">Свободно</div>'
+ if(!u)return host?button(room.local?'<i>+</i>Добавить':'<i>+</i>Пригласить','invite()','seat empty'):'<div class="seat empty">Свободно</div>'
  let flag=offline.includes(i)?'Нет связи':!i?'Хост':u.ready?'Готов':'В лобби'
  return '<div class="seat box '+(i===who?'own':'')+'">'+av(u.avatar)+'<h3 class="word">'+esc(u.name)+'</h3><span class="'+(offline.includes(i)?'bad':u.ready?'ok':'')+'">'+flag+'</span><div>'+(i===who?button('Изменить имя','editName()'):host?button('Убрать','kick('+i+')'):'')+'</div></div>'
  }).join('')
  let controls=host?'<label>Набор　<select id="set" onchange="rules()"><option value="base">Базовая игра</option><option value="dlc" '+(options.dlc?'selected':'')+'>Братство конца · тест</option></select></label><label>Первый ход　<select id="first" onchange="rules()"><option value="1">Случайный</option><option value="0" '+(!options.first?'selected':'')+'>Хост</option></select></label>':'<b>'+rule+'</b><span>Первый ход · '+(options.first?'Случайный':'Хост')+'</span>'
  let call=host?button('Начать партию →','start()','primary',!can):button(me.ready?'Отменить готовность':'Я готов','ready()',me.ready?'':'primary')
- page(room.local?'Локальный тест':'Radmin VPN','<div class="spread"><h1>За столом <em>'+users.length+' / 5</em></h1>'+(host?button(room.local?'Добавить игрока':'Скопировать приглашение','invite()','primary'):button('Выйти из комнаты','leave()'))+'</div><p class="sub">'+(host?'Отправь приглашение друзьям из своей сети Radmin VPN. Им достаточно открыть ссылку в браузере.':'Нажми «Я готов», когда захочешь начать. Если хост изменит правила, подтверди готовность ещё раз.')+'</p><div class="lineup">'+seats+'</div><div class="box spread config">'+controls+(host?button('Сменить ссылку','rotate()'):'')+'</div><div class="spread bottom"><div>'+text+'<small>'+(options.dlc?'Некоторые способности банд и секретиков работают частично.':'Для первой партии рекомендуем базовый набор.')+'</small></div>'+call+'</div>')
+ page(room.local?'Локальный тест':'Radmin VPN','<div class="spread"><h1>За столом <em>'+users.length+' / 5</em></h1>'+(host?button(room.local?'Добавить игрока':'Скопировать приглашение','invite()','primary',room.local&&users.length>=5):button('Выйти из комнаты','leave()'))+'</div><p class="sub">'+(host&&room.local?'Выбери набор и нажми «Добавить игрока». В новой вкладке войди за стол и нажми «Я готов».':host?'Отправь приглашение друзьям из своей сети Radmin VPN. Им достаточно открыть ссылку в браузере.':'Нажми «Я готов», когда захочешь начать. Если хост изменит правила, подтверди готовность ещё раз.')+'</p><div class="lineup">'+seats+'</div><div class="box spread config">'+controls+(host?button('Сменить ссылку','rotate()'):'')+'</div><div class="spread bottom"><div>'+text+'<small>'+(options.dlc?'Некоторые способности банд и секретиков работают частично.':'Для первой партии рекомендуем базовый набор.')+'</small></div>'+call+'</div>')
 }
 function rules(){send('options',{dlc:$('#set').value==='dlc',first:Number($('#first').value)})}
 function ready(){send('ready',{ready:!room.users[room.who].ready,rules:JSON.stringify(room.options)})}
