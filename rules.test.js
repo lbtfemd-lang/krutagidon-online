@@ -595,3 +595,70 @@ test('Свойство ownsCthulhu для 36146 передаётся тольк�
 })
 
 
+test('Шальная магия → Сумка радости раскрывает колоду разыгравшего и возвращается владельцу',()=>{
+ for(const dlc of [false,true])for(const hp of [6,24,25]){
+  const [g,a,b]=setup(2,dlc)
+  a.hp=hp;a.deck=[36137];b.deck=[36001,36137]
+  cast(g,36005)
+  assert.equal(a.hp,Math.min(25,hp+6));assert.equal(a.power,3)
+  assert.equal(b.hp,20);assert.deepEqual(a.deck,[36137]);assert.deepEqual(b.deck,[36001])
+  assert.deepEqual(b.discard,[36137]);assert.deepEqual(a.played,[36005])
+  assert.equal(g.log.find(x=>x.k==='return').to,1)
+ }
+})
+test('Шальная магия у второго игрока с целью 0, пустая колода и нулевая стоимость',()=>{
+ const [g,a,b]=setup();g.turn=1;b.thisTurn=[];b.triggered=[];b.hp=8;a.deck=[];a.discard=[36137]
+ cast(g,36005,0)
+ assert.equal(b.hp,8);assert.equal(b.power,3);assert.deepEqual(a.discard,[36137])
+})
+test('Цепочка двух Шальных магий возвращает обе чужие карты ровно один раз',()=>{
+ const [g,a,b,c]=setup(3)
+ b.deck=[36005];c.deck=[36137];a.deck=[36103];a.hp=10
+ cast(g,36005);assert(g.pending);reply(g,2)
+ assert.equal(a.power,3);assert.equal(a.hp,15)
+ assert.deepEqual(b.discard,[36005]);assert.deepEqual(c.discard,[36137])
+ assert.equal(g.log.filter(x=>x.k==='return').length,2)
+})
+test('Шальная магия · антимагия и выбор мощи не забирают чужую карту',()=>{
+ const [g,a,b]=setup();b.deck=[1612];cast(g,36005);assert.deepEqual(b.hand,[1612]);assert.equal(a.power,0)
+ a.hand=[36005];send(g,0,'play',{index:0});assert.equal(a.power,2)
+})
+test('Жетон «Получи 1 легенду» после смерти отдаёт её погибшему, приз — убийце',()=>{
+ for(const i of [0,1]){
+  const [g,...people]=setup();const dead=people[i],killer=people[1-i]
+  g.legends=[1621,1629];g.bag=[45];g.tokens=1;dead.hp=1
+  E.hit(g,dead,1,killer,36006)
+  assert.equal(g.prize,killer.i);assert.deepEqual(dead.skulls,[45])
+  assert.equal(dead.deck[0],1629);assert(!killer.deck.includes(1629))
+  for(const viewer of [0,1])assert.equal(E.view(g,viewer).log.find(x=>x.k==='reward').who,i)
+ }
+})
+test('Другой жетон с условием об убийце выдаёт легенду именно ему',()=>{
+ const [g,a,b]=setup();g.legends=[1621,1629];g.bag=[34];g.tokens=1
+ E.hit(g,b,25,a,36006);assert.equal(a.deck[0],1629);assert(!b.deck.includes(1629))
+})
+test('Сказ Голдер · легенда-сокровище и заклинание дают три типа. Призыв раз в ход',()=>{
+ const [g,a]=setup();a.gang=1726;a.hide=[1727,1728];a.field=[1622];a.played=[36001,36005,1604]
+ assert(!E.view(g,0).summonInfo.ready);cast(g,36103)
+ assert(E.view(g,0).summonInfo.ready);send(g,0,'summon',{id:1727})
+ assert.deepEqual(a.crew,[1727]);assert(!E.view(g,0).summonInfo.ready)
+ assert.throws(()=>send(g,0,'summon',{id:1728}))
+})
+test('Сказ Голдер · окно призыва до возврата временного третьего типа',()=>{
+ const [g,a,b]=setup();a.gang=1726;a.hide=[1728];a.played=[36103,36139];b.deck=[36137]
+ cast(g,36005);assert.match(g.pending.prompt.title,/Три типа/);reply(g,1)
+ assert.deepEqual(a.crew,[1728]);assert.deepEqual(b.discard,[36137]);assert.equal(a.power,3)
+})
+test('Два беспредела при пополнении · по одному эффекту и итогу для каждого',()=>{
+ const [g,a,b]=setup();g.market.pop();g.main.push(36415,36401)
+ send(g,0,'end');assert.equal(a.hp,9);assert.equal(b.hp,9)
+ assert.deepEqual(g.events,[36401,36415]);assert.equal(g.market.length,5)
+ for(const k of ['mayhem','resolved'])assert.deepEqual(g.log.filter(x=>x.k===k).map(x=>x.c),[36415,36401])
+})
+test('Беспредел W в дополнении получает явное пояснение',()=>{
+ const [g]=setup();event(g,36422);assert.match(g.log.find(x=>x.k==='resolved').msg,/нет групповой/)
+})
+test('Секретик скрыт в общем журнале и представлении другого игрока',()=>{
+ const [g,a,b]=setup();g.bag=[26];g.tokens=1;E.hit(g,b,25,a,36006)
+ const view=E.view(g,0);assert.equal(view.log.find(x=>x.k==='token').token,-1);assert.deepEqual(view.people[1].skulls,[-1])
+})

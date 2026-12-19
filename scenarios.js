@@ -98,6 +98,41 @@ for(let last of [false,true])for(const {id:c} of db){
  settle(g,last);ids.add(c)
  }catch(e){console.error('ID',c);throw e}
 }
+// Exercise every card which can be drawn from a personal deck, using first and last choices.
+// Borrowed permanent cards stay in play, anti-magic returns to hand.
+for(let skull=0;skull<50;skull++){
+ const g=game(skull>=20),[a,b]=g.people
+ g.bag=[skull>=20?32:4,skull];g.tokens=2;g.legends=[skull>=20?1621:36167,skull>=20?1629:36162]
+ b.hp=1;b.hand=[];b.deck=[36001,36001];b.discard=[36003]
+ play(g,36006);settle(g)
+ assert(g.log.some(l=>l.k==='death'&&l.to===1),'death token '+skull)
+ assert(g.prize===0);assert(b.hp>0)
+ if(skull===45)assert.equal(b.deck[0],1629)
+ if(skull===34)assert.equal(a.deck[0],1629)
+}
+console.log('Death and revival scenarios: 50')
+let borrowed=0
+for(const {id:c} of db){
+ if(c>=1700&&c<=1740||c>=36400&&c<36426||c>=1605&&c<=1610)continue
+ for(const last of [false,true]){
+  const g=game(c<1800),[a,b]=g.people
+  a.hand=[];a.discard=[];a.deck=Array(10).fill(36001)
+  b.hand=[];b.discard=[];b.deck=[36001,36001,c]
+  g.events=[];g.market=Array(5).fill(36103);g.main=Array(10).fill(36103)
+  if(c===1603)b.gang=1700
+  try{
+   play(g,36005);settle(g,last)
+   if([1612,1638].includes(c))assert(b.hand.includes(c))
+   else if([36126,36130,36132,1622].includes(c)||c>=36152&&c<=36157)assert(a.field.includes(c))
+   else if(![1603,1620,1632].includes(c)){
+    assert.equal(b.discard.at(-1),c)
+    assert(g.log.some(l=>l.k==='return'&&l.c===c&&l.to===1))
+   }
+   borrowed++
+  }catch(e){console.error('Wild Magic',c,last);throw e}
+ }
+}
+console.log('Wild Magic scenarios:',borrowed)
 console.log('Targeted scenarios and card entry checks passed:',ids.size,'different IDs')
 
 

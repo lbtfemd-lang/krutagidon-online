@@ -135,6 +135,7 @@ function collapseDecision(){
 function decisionStamp(d){return d?(d.batch||'')+'|'+d.to+'|'+(d.source||'')+'|'+d.title:''}
 function toast(msg){clearTimeout(notice);$('#toast').textContent=msg;notice=setTimeout(()=>$('#toast').textContent='',4000)}
 document.onkeydown=e=>{
+ if(document.querySelector('#eventReader[open]'))return
  if(e.key==='Escape'){
   if($('#zoom').onclick)hideDetail()
   else if(!$('#reveal').hidden)hideReveal()
@@ -147,6 +148,7 @@ const cardAt=el=>el.closest('img[data-id]')||el.closest('[data-card]')||el.close
 board.oncontextmenu=e=>{
  e.preventDefault();const el=cardAt(e.target),cid=el?.dataset?.id||el?.dataset?.card
  if($('#zoom').onclick)hideDetail()
+ else if(e.target.dataset.trait){peek(null,e.target.src)}
  else if(cid)peek(+cid)
  else if(!$('#shade').hidden)closePanel()
  else cancelAim()
@@ -156,10 +158,10 @@ let zoomDelay;board.onmouseover=e=>{
  zoomDelay=setTimeout(()=>{
   if(getPref('krut.zoom','on')==='off'||!hover.isConnected||!hover.matches(':hover'))return
   if(dragging||$('#zoom').onclick)return
-  const el=cardAt(e.target);if(!el)return
-  const cid=el.dataset.id||el.dataset.card;if(!cid)return
+  const el=hover.closest('img[data-trait]')||cardAt(e.target);if(!el)return
+  const cid=el.dataset.trait||el.dataset.id||el.dataset.card;if(!cid)return
   if(el.tagName==='IMG'&&el.height>310)return
-  const imgSrc=el.tagName==='IMG'?el.src:src(+cid),zh=zoomSizePx(),zw=Math.round(zh*0.705)
+  const imgSrc=el.tagName==='IMG'?el.src:src(+cid),zh=zoomSizePx(),zw=Math.round(zh*(el.dataset.trait?el.naturalWidth/(el.naturalHeight||1):0.705))
   const r=el.getBoundingClientRect(),b=board.getBoundingClientRect(),z=$('#zoom')
   z.src=imgSrc
   const leftSide=r.left<innerWidth/2
@@ -189,8 +191,13 @@ function remember(){
 function invalid(t){
  room=null;closePanel();page('Вход в комнату','<div class="box intro"><h2>Не удалось войти</h2><p>'+esc(t)+'</p><p>Если игра уже идёт, попроси хоста открыть «Партия» и прислать ссылку возврата.</p></div>')
 }
+let polling=false,afterPoll=null
 async function send(action,fields={}){
- if(busy){if(action!=='state'){const rev=room?.rev;setTimeout(()=>{if(!busy&&rev===room?.rev)send(action,fields);else toast('Стол обновился. Повтори действие')},180)}return}
+ if(busy){
+  if(action!=='state'&&polling&&!afterPoll)afterPoll={action,fields,rev:room?.rev}
+  return
+ }
+ polling=action==='state'
  busy=true
  try{
  let x=await request(action,fields);banner('');lost=false
@@ -223,7 +230,14 @@ async function send(action,fields={}){
  if(e.name==='TypeError'||e.name==='TimeoutError'){lost=true;banner('Нет связи с хостом. Повторяем подключение…')}
  else if(action==='state') {lost=false;banner('');invalid(e.message)}
  else toast(e.message)
- }finally{busy=false}
+ }finally{
+  busy=false;polling=false
+  const queued=afterPoll;afterPoll=null
+  if(queued){
+   if(!lost&&room?.rev===queued.rev)send(queued.action,queued.fields)
+   else toast('Стол обновился. Проверь выбор и повтори действие.')
+  }
+ }
 }
 function updatePing(){
  const el=$('#pingIndicator');if(!el||room?.local||pingMs==null)return
@@ -277,7 +291,7 @@ function showLink(value,recovery=false){
  if(!recovery)copyLink()
 }
 function copyLink(){$('#link').select();$('#copied').textContent=document.execCommand('copy')?'Ссылка скопирована. Вставь её в чат друзей.':'Нажми Ctrl+C, чтобы скопировать ссылку.'}
-const property=id=>'<img style="height:126px;border-radius:6px" src="tokens/'+id+'.png">'
+const property=id=>'<img data-trait="'+id+'" alt="Колдунское свойство" style="height:126px;border-radius:6px" src="tokens/'+id+'.png">'
 const skull=id=>id<0?'<div style="width:94px;height:114px;border-radius:10px;border:2px dashed #a882c9;background:radial-gradient(#382252,#1a1026);display:grid;place-items:center;font-size:13px;color:#d6bcf0;text-align:center;padding:4px">Секретик</div>':'<div style="width:128px;height:155px;overflow:hidden;border-radius:8px;box-shadow:0 4px 12px #000a"><img style="width:256px;height:auto;max-width:none;transform:rotate(180deg);margin-left:-128px" src="tokens/'+id+'.png"></div>'
 function choice(){
  page('Выбор фамильяра','<center><h1>'+(p.fam?'Выбор сделан':'Выбери фамильяра')+'</h1><p>'+(p.fam?'Ждём других участников':(g.dlc?'Нажми «Выбрать» под одной из карт.':'Отметь свойство внизу и нажми «Выбрать» под одним из двух фамильяров.'))+'</p></center><div class="row">'+(p.fam?[p.fam]:p.offers).map(id=>'<div class="box pick">'+pic(id,'height="405"')+(p.fam?'':button('Выбрать','pick('+id+')','primary'))+'</div>').join('')+'</div><div class="row" style="margin-top:12px">'+p.traits.map((x,i)=>'<label><input type="radio" name="trait" value="'+x+'" '+(i===0?'checked':'')+'>'+property(x)+'</label>').join('')+'</div><center><p>'+g.people.map(x=>esc(x.name)+(x.fam?' ✓':' …')).join('　')+'</p>'+button('Партия','settings()')+'</center>')
@@ -437,7 +451,7 @@ function inspect(id,mode,index){
  let act=''
  if(mine()&&mode===2)act=button((p.power<price(id)?'Нужно ещё '+(price(id)-p.power)+' мощи':'Купить за '+price(id)),'buy('+id+')','primary',p.power<price(id))
  if(mine()&&mode===1){
- if(id===36005)act=button('+2 мощи','play('+index+')','primary')+targets('play',index)
+ if(id===36005)act=button('+2 мощи','play('+index+')','primary')+g.people.filter(t=>t.i!==p.i).map(t=>button('Верх колоды · '+esc(t.name)+' ('+t.deckCount+' / сброс '+t.discard.length+')','play('+index+','+t.i+')','',!t.deckCount&&!t.discard.length)).join('')
  else if(db.targets.includes(id))act='Выбери цель '+targets('play',index,id===36006||id===1626,id===36102)
  else act=button('Сыграть','play('+index+')','primary')
  }
@@ -446,14 +460,19 @@ function inspect(id,mode,index){
 function targets(fn,k,self=false,near=false){return g.people.filter(t=>(self||t.i!==p.i)&&(!near||[1,g.people.length-1].includes(Math.abs(t.i-p.i)))).map(t=>button(esc(t.name),fn+'('+k+','+t.i+')','primary')).join('')}
 function play(index,target){AudioFX.play('click');send('play',{index,target})}
 function buy(id){AudioFX.play('click');send('buy',{id})}
-function endTurn(){if((p.hand.some(x=>![36003,36000].includes(x)||x===36003&&p.skulls.includes(32))||[...g.market,g.legend,g.magic?36005:null,p.lice?1600:null,!p.bought?p.fam:null].some(c=>c&&price(c)<=p.power))&&!confirm('Остались карты или доступные покупки. Завершить ход?'))return;send('end')}
+function endTurn(){if(canSummonHint()&&!confirm('Можно призвать магангстера. Завершить ход без призыва?'))return;if(!canSummonHint()&&(p.hand.some(x=>![36003,36000].includes(x)||x===36003&&p.skulls.includes(32))||[...g.market,g.legend,g.magic?36005:null,p.lice?1600:null,!p.bought?p.fam:null].some(c=>c&&price(c)<=p.power))&&!confirm('Остались карты или доступные покупки. Завершить ход?'))return;send('end')}
 
 // === Event Formatting (Feed & Journal Drawer) ===
 function formatEvent(l){
  const c=l.c,msg=l.msg||''
  let m=cardNames[c]?msg.replace(/ · розыгрыш$/,' · '+cardNames[c]):msg
  let ic='star',cl='purple',rowCls='',glyph='✦'
- if(l.k==='dmg'||msg.includes('♥')){ic='heart';cl='hp';rowCls='ev-dmg';glyph='💔';if(l.to!=null&&g?.people[l.to]&&l.n!=null)m=g.people[l.to].name+' получил '+l.n+' урона'}
+ if(['return','borrow','summon','reward','resolved','bag','heal','power','token'].includes(l.k)){
+  if(['return','borrow','summon','reward','bag'].includes(l.k)&&c)m+=' · '+cardLabel(c)
+  if(l.k==='heal'||l.k==='reward'){cl='mint';glyph='✚'}
+  if(l.k==='token'){glyph='💀';if(l.token===45)m+=' · получи легенду';if(l.token===34)m+=' · легенда убийце'}
+ }
+ else if(l.k==='dmg'||msg.includes('♥')){ic='heart';cl='hp';rowCls='ev-dmg';glyph='💔';if(l.to!=null&&g?.people[l.to]&&l.n!=null)m=(g.people[l.by]?g.people[l.by].name+' → ':'')+g.people[l.to].name+' −'+l.n+' ♥'+(l.hp!=null?' · осталось '+l.hp:'')}
  else if(l.k==='death'||msg.includes('погиб')){ic='skull';cl='hp';rowCls='ev-death';glyph='💀';if(l.to!=null&&g?.people[l.to])m=g.people[l.to].name+' погиб и воскрес'}
  else if(l.k==='defend'||msg.includes('защит')||msg.includes('отразил')){
   ic='shield';cl='mint';rowCls='ev-def';glyph=l.kind==='reflect'?'↩':'🛡'
@@ -472,7 +491,7 @@ function formatEvent(l){
  else if(l.k==='turn'||msg.startsWith('Ход ·')){ic='arrow';cl='purple';rowCls='ev-turn';glyph='▸'}
  else if(l.k==='play'){
   if([36001,1604].includes(c)){ic='bolt';cl='amber';glyph='⚡'}else{ic='sword';cl='purple';glyph='🃏'}
-  if(l.who!=null&&g?.people[l.who])m=g.people[l.who].name+' сыграл '+cardLabel(c)
+  if(l.who!=null&&g?.people[l.who])m=g.people[l.who].name+' сыграл '+cardLabel(c)+(g.people[l.to]?' → '+g.people[l.to].name:'')
  }
  else if(msg.includes('атак')){ic='sword';cl='hp';rowCls='ev-dmg';glyph='⚔'}
  else if(msg.includes('раскрывает')){glyph='👁'}
@@ -482,12 +501,23 @@ function eventLine(l){
  const {m,ic,cl,rowCls}=formatEvent(l)
  return '<button class="event '+rowCls+'" '+(l.c?'data-card="'+l.c+'"':'')+' title="'+esc(m)+'" onclick="'+(l.c?'inspect('+l.c+')':'journal()')+'">'+icon(ic,cl)+'<span class="ev-text">'+esc(m)+'</span>'+(l.c?pic(l.c):'')+'</button>'
 }
+function saveJournal(){
+ const lines=g.log.slice().reverse().map(l=>{
+  let text=formatEvent(l).m
+  if(l.c&&!text.includes(cardLabel(l.c)))text+=' · '+cardLabel(l.c)
+  return [l.seq?'#'+l.seq:'',l.round?'Ход '+l.round:'',text].filter(Boolean).join(' · ')
+ })
+ const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/plain;charset=utf-8'}))
+ const link=document.createElement('a')
+ link.href=url;link.download='Крутагидон-'+g.startedAt+'.txt';link.click()
+ setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
 function journal(){
  const rows=g.log.map(l=>{
   const {m,rowCls,glyph}=formatEvent(l)
-  return '<div class="j-row '+rowCls+'" '+(l.c?'data-card="'+l.c+'" onclick="inspect('+l.c+')"':'')+'><span class="j-ico">'+glyph+'</span><div class="j-msg">'+esc(m)+'</div>'+(l.c?pic(l.c):'')+'</div>'
+  return '<div class="j-row '+rowCls+'" '+(l.c?'data-card="'+l.c+'" onclick="inspect('+l.c+')"':'')+'><span class="j-ico">'+glyph+'</span><div class="j-msg">'+(l.round?'<small style="color:#c9b4df">Ход '+l.round+' · </small>':'')+esc(m)+'</div>'+(l.c?pic(l.c):l.token>=0?skull(l.token):'')+'</div>'
  }).join('')||'<p>Пока событий нет.</p>'
- panel('Журнал событий','<p style="font-size:14px;color:#c9b4df;margin:0 0 8px">Наведи на запись, чтобы рассмотреть карту.</p><div class="journal-list">'+rows+'</div>','drawer')
+ panel('Журнал событий',button('Скачать журнал (.txt)','saveJournal()')+'<p style="font-size:14px;color:#c9b4df;margin:0 0 8px">Последние 600 событий · новые сверху. Наведи на карту для увеличения.</p><div class="journal-list">'+rows+'</div>','drawer')
 }
 
 // === Player Slide-in Drawer ===
@@ -530,21 +560,10 @@ function gangCanStrike(c){
 }
 function gang(){
  if(!p.gang)return g.turn===p.i?promptAction():toast('Подожди своей очереди')
- const canSummon=p.summoned<(p.gang===1730?2:1)&&![1700,1735].includes(p.gang)
- panel('Банда и притон',(g.contracts!=null?'<div class="chips"><span class="chip">Контракты: '+g.contracts+'</span></div>':'')+(p.lice?button('Чумовая вошь · 4 мощи × '+p.lice,'inspect(1600,2)'):'')+'<div class="row">'+card(p.gang)+p.crew.map((c,i)=>c===1723?button(pic(c),'bear('+i+')','card',!mine()||p.used.includes(i)):c===1732?button(pic(c),'inspectSacrifice('+i+')','card',!mine()||!g.tokens):button(pic(c),'aim('+i+')','card',!mine()||p.used.includes(i)||!gangCanStrike(c))).join('')+'</div><p>Притон · выбери карту для призыва</p><div class="row">'+[...new Set(p.hide)].map(id=>button(pic(id),'summon('+id+')','card',!mine()||!canSummon||(p.gang===1719&&id!==1723))).join('')+'</div><p class="basic">Нажми на магангстера, чтобы использовать его способность. Пассивные эффекты срабатывают сами.</p>')
+ const canSummon=g.summonInfo?canSummonHint():mine()&&![1700,1735].includes(p.gang)
+ panel('Банда и притон',(g.contracts!=null?'<div class="chips"><span class="chip">Контракты: '+g.contracts+'</span></div>':'')+(p.lice?button('Чумовая вошь · 4 мощи × '+p.lice,'inspect(1600,2)'):'')+'<div class="row">'+card(p.gang)+p.crew.map((c,i)=>c===1723?button(pic(c),'bear('+i+')','card',!mine()||p.used.includes(i)):c===1732?button(pic(c),'inspectSacrifice('+i+')','card',!mine()||!g.tokens):button(pic(c),'aim('+i+')','card',!mine()||p.used.includes(i)||!gangCanStrike(c))).join('')+'</div><p>'+esc(g.summonInfo?.text||'Притон')+'</p><p>'+(canSummon?'Выбери магангстера для призыва':'Притон')+'</p><div class="row">'+[...new Set(p.hide)].map(id=>button(pic(id),'summon('+id+')','card',!mine()||!canSummon||(p.gang===1719&&id!==1723))).join('')+'</div><p class="basic">Нажми на магангстера, чтобы использовать его способность. Пассивные эффекты срабатывают сами.</p>')
 }
-function canSummonHint(){
- if(!g?.dlc||!p?.gang||!p.hide?.length||!mine())return false
- if(p.summoned>=(p.gang===1730?2:1)||[1700,1735].includes(p.gang))return false
- const a=[...p.played,...p.field],tOf=c=>c>=1611&&c<=1640||c>=36158&&c<36170?'legend':c>=36426||c===1600||c===1601||c===1602?'fam':c===36005||c===36000||c===1603?'none':c<36100?'start':c<36113?'spell':c<36126?'wizard':c<36139?'item':c<36152?'beast':'place'
- const isItem=c=>tOf(c)==='item'||c>=1611&&c<=1640
- if(p.gang===1710)return true
- if(p.gang===1713)return (p.thisTurn||[]).some(c=>tOf(c)==='beast'||c===36126||db.defs.includes(c))
- if(p.gang===1719)return p.hide.includes(1723)&&(p.thisTurn||[]).some(c=>tOf(c)==='wizard')
- if(p.gang===1726)return new Set(a.flatMap(c=>isItem(c)&&tOf(c)==='legend'?['legend','item']:[tOf(c)]).filter(x=>!['none','start'].includes(x))).size>=3
- if(p.gang===1730)return a.filter(c=>isItem(c)||tOf(c)==='spell').length>=(p.summoned?4:2)
- return false
-}
+function canSummonHint(){return !!(mine()&&g.summonInfo?.ready&&!p.hand.includes(1603))}
 function sacrifice(index){send('sacrifice',{index})}
 function aim(i){
  const c=p.crew[i]
@@ -718,7 +737,53 @@ function renderResults(){
  page('Результаты','<div class="results-wrap"><center><h1>Итоги партии</h1><div class="results-meta"><span class="chip">Ходов: <b>'+g.round+'</b></span><span class="chip">Длительность: <b>'+dur+'</b></span><span class="chip">Всего смертей: <b>'+totalDeaths+'</b></span><span class="chip">'+(g.dlc?'Братство конца':'Базовая игра')+'</span></div><div class="results-podium">'+podium+'</div>'+tabs+content+'<div class="res-actions">'+actions+'</div></center></div>')
 }
 
+// Independent of transient FX. A decision can keep its own panel underneath.
+let eventGame=null,eventSeq=0,eventQueue=[]
+const reader=document.createElement('dialog')
+reader.id='eventReader'
+document.body.append(reader)
+reader.oncancel=e=>{e.preventDefault();advanceEvent()}
+function advanceEvent(){
+ eventQueue.shift()
+ if(reader.open)reader.close()
+ readEvent()
+}
+function readEvent(){
+ if(!eventQueue.length||reader.open)return
+ const item=eventQueue[0]
+ const title=item.k==='mayhem'?'Беспредел':'Групповая атака'
+ reader.innerHTML='<header><strong>'+title+'</strong><span>Ход '+item.round+'</span></header>'+
+ '<img alt="'+esc(cardLabel(item.c))+'" src="'+src(item.c)+'"><p></p>'+
+ button(eventQueue.length>1?'Дальше · ещё '+(eventQueue.length-1):'Понятно','advanceEvent()','primary')
+ reader.querySelector('p').textContent=item.detail||'Условия и результат доступны в журнале партии.'
+ reader.showModal()
+ reader.querySelector('button').focus()
+}
+function syncEvents(game){
+ if(!game||eventGame!==game.startedAt){
+  eventGame=game?.startedAt;eventSeq=game?.logSeq??game?.fxSeq??0;eventQueue=[]
+  if(reader.open)reader.close()
+  return
+ }
+ // The previous server version provided only FX, without numbered logs.
+ if(game.logSeq==null){
+  for(const ev of game.fx||[])if(ev.id>eventSeq&&(ev.t==='mayhem'||ev.t==='group'))eventQueue.push({c:ev.c,k:ev.t,round:game.round})
+  eventSeq=game.fxSeq||0;readEvent();return
+ }
+ const fresh=game.log.filter(l=>l.seq>eventSeq).reverse()
+ for(const l of fresh){
+  if(l.k==='mayhem'||l.k==='group')eventQueue.push({...l})
+  if(l.k==='resolved'){
+   const item=eventQueue.slice().reverse().find(x=>x.c===l.c&&!x.detail)
+   if(item)item.detail=l.msg
+  }
+ }
+ eventSeq=Math.max(eventSeq,game.logSeq||0)
+ if(reader.open&&eventQueue[0]?.detail)reader.querySelector('p').textContent=eventQueue[0].detail
+ readEvent()
+}
 function render(){
+ syncEvents(g)
  if(!g)return lobby()
  if(g.phase==='end'){renderResults();return}
  if(g.phase==='pick')choice()
@@ -965,7 +1030,7 @@ function hideReveal(){const b=$('#reveal');if(b)b.hidden=true}
 function processFx(game){
  if(!game?.fx)return
  if(seenFx===null){seenFx=game.fxSeq||0;return}
- const fresh=game.fx.filter(ev=>ev.id>seenFx).slice(-10)
+ const fresh=game.fx.filter(ev=>ev.id>seenFx)
  if(!fresh.length){seenFx=game.fxSeq||seenFx;return}
  seenFx=game.fxSeq||fresh.at(-1).id
  const f=animFactor()
@@ -1084,10 +1149,10 @@ function processFx(game){
      AudioFX.play('dice');showDice(ev.a,ev.b,ev.doubles)
      break
     case 'mayhem':
-     AudioFX.play('mayhem');showReveal('mayhem',ev.c,'БЕСПРЕДЕЛ!',cardLabel(ev.c))
+     AudioFX.play('mayhem')
      break
     case 'group':
-     AudioFX.play('mayhem');showReveal('group',ev.c,'ГРУППОВАЯ АТАКА!',cardLabel(ev.c))
+     AudioFX.play('mayhem')
      break
     case 'legendGain':
      AudioFX.play('legend');burstRing(playerPt(ev.who,snap),'#ffd056',12);showReveal('legend',ev.c,'НОВАЯ ЛЕГЕНДА!',g.people[ev.who]?.name||'')
@@ -1174,7 +1239,7 @@ async function fullscreen(){try{if(document.fullscreenElement)await document.exi
 function assistance(){
  panel('Управление столом','<p>Наведи курсор на карту, чтобы прочитать её. Правая кнопка мыши открывает карту крупно.</p><p>Нажми карту в руке, чтобы сыграть. Для атаки выбери подсвеченный портрет или перетащи на него карту из руки. Нажми на свой портрет, чтобы увидеть свойства, постоянки и жетоны.</p><p>Пробел — сыграть обычные знаки. Esc — закрыть окно или отменить выбор цели.</p><p>Ход '+g.round+' · В основной колоде '+g.mainCount+' · Легенд '+g.legendCount+' · Жетонов '+g.tokens+'</p>'+button('К столу','closePanel()','primary'))
 }
-function peek(c){const z=$('#zoom');z.src=src(c);Object.assign(z.style,{display:'block',height:'min(760px,85%)',top:'50%',left:'50%',transform:'translate(-50%,-50%)',pointerEvents:'auto',cursor:'zoom-out'});z.onclick=hideDetail}
+function peek(c,url){const z=$('#zoom');z.src=url||src(c);Object.assign(z.style,{display:'block',height:'min(760px,85%)',top:'50%',left:'50%',transform:'translate(-50%,-50%)',pointerEvents:'auto',cursor:'zoom-out'});z.onclick=hideDetail}
 function hideDetail(){$('#zoom').removeAttribute('style');$('#zoom').onclick=null}
 function cardInHand(k){
  const c=p.hand[k]
@@ -1194,6 +1259,7 @@ function choosePortrait(action,k,c){
 function canTarget(x,item=targeting){
  if(!item)return true
  if(x.i===p.i)return [36006,1626].includes(item.c)
+ if(item.c===36005)return !!(x.deckCount||x.discard.length)
  return item.c!==36102||[1,g.people.length-1].includes(Math.abs(p.i-x.i))
 }
 function portrait(i){
@@ -1263,7 +1329,11 @@ function instruction(){
 function drawTable(){
  const active=g.people[g.turn],own=active.i===p.i
  const ending=g.between||g.choice==='prize'
- const face=ending||g.drafting?[]:(active.thisTurn??active.played)
+ const present=[...active.played,...active.field]
+ const face=ending||g.drafting?[]:(active.thisTurn??active.played).filter(c=>{
+  const i=present.indexOf(c);if(i<0)return false
+  present.splice(i,1);return true
+ })
  const stamp=g.drafting?'draft':ending?'end':g.round+'-'+g.turn
  const fresh=stamp!==shownTurn&&!g.drafting&&!ending
  shownTurn=stamp
@@ -1271,7 +1341,7 @@ function drawTable(){
  const announcement='<div class="handoff" role="status">'+av(active.avatar)+'<div><div class="turnLabel">'+waiting+'</div><div class="turnName">'+esc(active.name)+'</div></div></div>'
  const last=g.lastPlay
  const recall=last?button('Прошлый ход · '+esc(g.people[last.i].name)+' ›','historyCards()','caption recall'):''
- const caption='<div class="turnHistory">'+(face.length?'<span>Сыграно за ход · '+face.length+'</span>':'')+recall+'</div>'
+ const caption='<div class="turnHistory">'+(face.length?'<span>На столе · '+face.length+'</span>':'')+recall+'</div>'
  const tool=(ic,title,fn,id='',cls='')=>'<button '+(id?'id="'+id+'"':'')+' class="'+cls+'" title="'+title+'" aria-label="'+title+'" onclick="'+fn+'">'+icon(ic)+'</button>'
  const playerOrder=[...g.people.slice(p.i+1),...g.people.slice(0,p.i)]
  const panelTitle=room.paused||room.offline.length?'Пауза':g.drafting?'Выбор банд':ending?'Конец хода':own?'Твой ход':'Ход · '+esc(active.name)

@@ -13,7 +13,24 @@ let lastReported=state
 function report(s){
  if(process.argv.includes('--launcher')&&s.users.length)console.log(s.game?'GAME':'LOBBY '+origin+'/#'+s.invite+' '+s.users.length)
 }
-function save(s){fs.writeFileSync(file+'.tmp',JSON.stringify(s));fs.renameSync(file+'.tmp',file);state=s;if(s!==lastReported){report(s);lastReported=s}}
+// Archive committed public events only. A pending action is replayed internally.
+function archive(g,old){
+ if(!g||g===old||!Number.isSafeInteger(g.startedAt))return
+ const same=old?.startedAt===g.startedAt,prev=same?(old.logSeq||0):0
+ if(same&&(g.logSeq||0)===prev&&old.phase===g.phase)return
+ const dir=path.join(base,'logs'),dest=path.join(dir,(local?'test-':'game-')+g.startedAt+'.jsonl')
+ const first=!fs.existsSync(dest)
+ const rows=first?[{at:g.startedAt,dlc:g.dlc,players:g.people.map(t=>t.name)}]:[]
+ const at=Date.now()
+ for(const entry of g.log.slice().reverse())if(first||entry.seq>prev)rows.push({at,...entry})
+ if(g.phase==='end'&&old?.phase!=='end')rows.push({at,results:g.results.map(({name,points})=>({name,points}))})
+ if(!rows.length)return
+ fs.mkdirSync(dir,{recursive:true})
+ fs.appendFileSync(dest,rows.map(r=>JSON.stringify(r)+'\n').join(''))
+}
+function save(s){fs.writeFileSync(file+'.tmp',JSON.stringify(s));fs.renameSync(file+'.tmp',file)
+ try{archive(s.game,state.game)}catch(e){console.error('Не удалось записать журнал',e.code)}
+ state=s;if(s!==lastReported){report(s);lastReported=s}}
 state.options??={dlc:false,first:1}
 state.paused??=false
 let recover=new Map()
