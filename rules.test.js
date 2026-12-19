@@ -31,7 +31,7 @@ test('Подглядор видит следующий верх до второ�
  const [g,a,b]=setup(3);a.crew=[1736];b.deck=[36112,36005];cast(g,36005)
  const v=E.view(g,0);assert.equal(v.people[1].topCard,36112)
  assert(!v.people[1].deck&&!v.people[1].hand&&!v.pending)
- assert(!E.view(g,2).people[1].topCard);reply(g,0)
+ assert.equal(E.view(g,2).people[1].topCard,36112);reply(g,0)
  assert.equal(a.power,2)
 })
 test('Орудие декапитализации раскрывает полную руку и наносит урон за каждую легенду',()=>{
@@ -388,12 +388,12 @@ test('Палочка-прерывалочка и Плетентакли сохр
 test('Режим разработчика выдаёт карты, меняет статы и корректно ставит беспредел в очередь защиты',()=>{
  const [g,a,b]=setup(2,false)
  E.runDev(g,0,{op:'give',target:1,id:36120,zone:'hand'})
- E.runDev(g,0,{op:'set',target:1,hp:12,power:7,prize:true})
- assert.deepEqual(b.hand,[36120]);assert.equal(b.hp,12);assert.equal(b.power,7);assert.equal(g.prize,1)
+ E.runDev(g,0,{op:'set',target:1,hp:22,power:7,prize:true})
+ assert.deepEqual(b.hand,[36120]);assert.equal(b.hp,22);assert.equal(b.power,7);assert.equal(g.prize,1)
  E.runDev(g,0,{op:'mayhem',id:36401})
  assert(g.pending&&g.pending.dev===true&&g.pending.prompt.to===1)
  reply(g,1,1)
- assert(!g.pending);assert.equal(b.hp,12);assert.deepEqual(b.discard,[36120])
+ assert(!g.pending);assert.equal(b.hp,22);assert.deepEqual(b.discard,[36120])
  E.runDev(g,0,{op:'clearPending'})
  assert(!g.pending)
 })
@@ -413,14 +413,18 @@ test('Самоатака не тратит и не запускает собст
  dice([1,2],(_,dev)=>dev(g,0,{op:'mayhem',id:36414}))
  assert(b.counter)
 })
-test('Беспределы S и T спрашивают защиту только у реальной цели, а не у всех игроков',()=>{
+test('Беспределы S и T спрашивают защиту у всех начиная с активного; защита отменяет эффект для врага (правила стр. 16)',()=>{
  const [g,a,b,c]=setup(3,false);a.hand=[36120];b.hand=[36120];c.hand=[36120]
  E.runDev(g,0,{op:'mayhem',id:36419})
- assert.equal(g.pending.prompt.to,1)
- reply(g,0,1);assert(!g.pending);assert.equal(b.hand.length,3)
+ assert.equal(g.pending.prompt.to,0)
+ reply(g,0);assert.equal(g.pending.prompt.to,1)
+ reply(g,0);assert.equal(g.pending.prompt.to,2)
+ reply(g,1);assert(!g.pending);assert.equal(b.hand.length,1)
  E.runDev(g,0,{op:'mayhem',id:36418})
- assert.equal(g.pending.prompt.to,2)
- reply(g,1,2);assert(!g.pending);assert.equal(c.hand.length,0)
+ assert.equal(g.pending.prompt.to,0)
+ reply(g,0);assert.equal(g.pending.prompt.to,1)
+ reply(g,0);assert.equal(g.pending.prompt.to,2)
+ reply(g,1);assert(!g.pending);assert.equal(c.hand.length,0)
 })
 test('Палочка-расчленялочка засчитывает убийство и отдаёт главный приз сыгравшему',()=>{
  const [g,a,b]=setup();b.hp=5;g.tokens=1;g.bag=[9]
@@ -447,4 +451,147 @@ test('Скейт судьбы переносит скидку МС Подгор�
  send(g,0,'strike',{index:0,target:1});reply(g,1)
  assert.equal(a.hp,17);assert.equal(b.discount,1)
 })
+test('Разрывной знак первым ходом показывает 0 урона в защите и метки урона в выборе карт',()=>{
+ const [g,a,b]=setup();b.hand=[36120]
+ cast(g,1604)
+ assert(g.pending&&g.pending.prompt.to===1)
+ assert.equal(g.pending.prompt.meta.damage,0)
+ assert(g.pending.prompt.title.includes('0 урона'))
+ assert.equal(E.view(g,0).fx.filter(e=>e.t==='attack').at(-1).n,0)
+ reply(g,0,1);assert.equal(b.hp,20);assert.equal(a.power,1)
+})
+test('Разрывной знак после сыгранной карты показывает подписи урона и удваивается жетоном 46',()=>{
+ const [g,a,b]=setup();a.skulls=[46];a.deaths=1;a.hand=[36104,1604];b.hand=[36120]
+ send(g,0,'play',{index:0,target:1});reply(g,0,1)
+ assert.equal(b.hp,15)
+ send(g,0,'play',{index:0,target:1})
+ const opts=g.pending.prompt.options
+ assert(opts.some(o=>o.card===36104&&o.label==='3 → 6 урона'))
+ assert(opts.some(o=>o.card===1604&&o.label==='0 урона'))
+ const idx=opts.findIndex(o=>o.card===36104)
+ reply(g,idx)
+ assert.equal(g.pending.prompt.meta.damage,6)
+ reply(g,0,1);assert.equal(b.hp,9)
+})
+test('Покупка в FX передаёт реальное назначение dest (deck / played / discard)',()=>{
+ const [g,a]=setup();g.market[0]=36001;a.power=10
+ send(g,0,'buy',{id:36001})
+ assert.equal(g.fx.filter(e=>e.t==='buy').at(-1).dest,'discard')
+ a.onTop=true;g.market[0]=36001
+ send(g,0,'buy',{id:36001})
+ assert.equal(g.fx.filter(e=>e.t==='buy').at(-1).dest,'deck')
+ g.legends=[1632];g.lock=false;a.power=8
+ dice([1,2],cmd=>cmd(g,0,{action:'buy',id:1632}))
+ assert.equal(g.fx.filter(e=>e.t==='buy').at(-1).dest,'played')
+})
+test('Неоднозначный порядок модификаторов урона в защите даёт damage: null вместо 0',()=>{
+ const [g,a,b]=setup();a.crew=[1714,1718];a.field=[1622];b.hand=[36120]
+ send(g,0,'strike',{index:0,target:1})
+ assert.equal(g.pending.prompt.meta.damage,null)
+ assert(!g.pending.prompt.title.includes('от 0 урона'))
+ reply(g,0,1)
+})
+test('36113 при отражении фамильяром раскрывает верхнюю карту цели в логе',()=>{
+ const [g,a,b]=setup(2,false);b.deck=[36104,36001];b.hand=[36426];g.log=[]
+ cast(g,36113);reply(g,1)
+ assert.equal(a.hp,17)
+ assert(g.log.some(l=>l.msg.includes('раскрывает')&&l.c===36104))
+})
+test('Две копии Нипутю (36100) складываются, а Фамильярово варево (1635) кладёт 2 фамильяров на верх',()=>{
+ const [g,a]=setup();a.hand=[36100,36100];a.power=20
+ send(g,0,'play',{index:0});send(g,0,'play',{index:0})
+ assert.equal(a.onTop,2)
+ g.legends=[1635];g.lock=false;g.reserve=[36426,36427];const dLen=a.deck.length
+ send(g,0,'buy',{id:1635})
+ assert.equal(a.onTop,0)
+ assert.equal(a.deck.length,dLen+2)
+ assert(a.deck.slice(-2).every(x=>x===36426||x===36427))
+})
+test('Распальцун (36124) при 6+ жетонах не отнимает мощь от ранее сыгранных Знаков',()=>{
+ const [g,a]=setup(2,false);a.skulls=[0,1,2,3,4,5];a.deaths=6;a.hand=[36001,36124]
+ send(g,0,'play',{index:0});send(g,0,'play',{index:0})
+ assert.equal(a.power,1)
+})
+test('Беспредел B (36401) не спрашивает слабых и не перекладывает урон на второго после защиты',()=>{
+ const [g,a,b,c]=setup(3,false);a.hp=20;b.hp=15;c.hp=10;a.hand=[36120];b.hand=[36120];c.hand=[36120]
+ E.runDev(g,0,{op:'mayhem',id:36401})
+ assert.equal(g.pending.prompt.to,0)
+ reply(g,1);assert(!g.pending)
+ assert.equal(a.hp,20);assert.equal(b.hp,15);assert.equal(c.hp,10)
+})
+test('Беспредел 1606 позволяет колдуну с <10 HP свести жизни к 10 ради призыва',()=>{
+ const [g,a,b]=setup();a.hp=5;b.hp=15;a.hide=[1704];b.hide=[1704]
+ event(g,1606);reply(g,0);reply(g,1)
+ assert.equal(a.hp,10);assert.deepEqual(a.crew,[1704])
+ assert.equal(b.hp,15);assert.deepEqual(b.crew,[])
+})
+test('Разрывной знак (1604) под Беспределом O не использует карты прошлого хода неактивного игрока',()=>{
+ const [g,a,b]=setup();b.thisTurn=[36123];b.hand=[1604]
+ E.runDev(g,0,{op:'mayhem',id:36414})
+ assert.equal(b.hp,20)
+})
+test('Сэр Элтон Сожжён (1708) при отражении фамильяром считает стоимость руки отразившего',()=>{
+ const [g,a,b]=setup();a.hand=[36001];b.hand=[36426,36123];a.crew=[1708]
+ send(g,0,'strike',{index:0,target:1});reply(g,1)
+ assert.equal(a.hp,13);assert.equal(b.hp,20)
+})
+test('Черешлюшки (1740) при отражении спрашивают отразившего, а не атакующего',()=>{
+ const [g,a,b]=setup();a.deck=[36123];b.hand=[36426];a.crew=[1740]
+ send(g,0,'strike',{index:0,target:1});reply(g,1)
+ assert.equal(g.pending.prompt.to,1)
+ reply(g,0);assert.equal(a.hp,13)
+})
+test('Харон Летов (1709) не удваивается Смупсенем/Ареной в окне защиты',()=>{
+ const [g,a,b]=setup();a.crew=[1709,1718];a.field=[36153];b.hp=10;b.hand=[36120]
+ send(g,0,'strike',{index:0,target:1})
+ assert.equal(g.pending.prompt.meta.damage,5)
+ reply(g,0,1);assert.equal(b.hp,5)
+})
+test('Королева Костенция (1733) позволяет выбрать использованного дубликата для жертвы',()=>{
+ const [g,a,b]=setup();a.crew=[1733,1731,1731];a.used=[2]
+ send(g,0,'strike',{index:0,target:1})
+ assert(g.pending.prompt.options.some(o=>o.label==='Готов'))
+ assert(g.pending.prompt.options.some(o=>o.label==='Использован'))
+ reply(g,1);assert.deepEqual(a.used,[0])
+})
+test('Щит Паукануса (1639) не стирает украденную копию карты при наличии такой же у атакующего',()=>{
+ const [g,a,b]=setup();a.played=[36104];a.hand=[36005];b.deck=[36104];b.hand=[1639]
+ send(g,0,'play',{index:0,target:1});reply(g,1);reply(g,1)
+ assert.equal(b.hand.filter(x=>x===36104).length,1)
+ assert.equal(a.played.filter(x=>x===36104).length,1)
+})
+test('Иван Ураган (1602) учитывает Недостачу Одномуда Вума (1622) при 1 беспределе',()=>{
+ const [g,a,b]=setup();g.events=[36400];a.hand=[36120];b.hand=[1602];b.field=[1622];a.hp=20
+ E.runDev(g,0,{op:'mayhem',id:36401})
+ reply(g,0);reply(g,1)
+ assert.equal(a.hp,15)
+})
+test('Сеньор Подглядор (1736) раскрывает верх колоды врагов всем игрокам в ход владельца',()=>{
+ const [g,a,b,c]=setup(3);a.crew=[1736];b.deck=[36123];c.deck=[36104]
+ assert.equal(E.view(g,0).people[1].topCard,36123)
+ assert.equal(E.view(g,2).people[1].topCard,36123)
+})
+test('Сгнойный (1729) запирает покупку легенды, если наверх попала ранее закрытая карта',()=>{
+ const [g,a,b]=setup();a.crew=[1729];g.legends=[1621,1613,1614];g.lock=false
+ send(g,0,'strike',{index:0,target:1});reply(g,1);reply(g,1)
+ assert.equal(g.lock,true);assert.equal(g.legends[0],1614)
+})
+test('Палочка-расчленялочка (1625) не падает при пустой стопке базовых легенд',()=>{
+ const [g,a]=setup();g.destroyed=Array.from({length:12},(_,i)=>36158+i)
+ cast(g,1625);assert.equal(a.power,2)
+})
+test('Скейт судьбы (1629) перенаправляет атакующий беспредел без дублирования в g.events и бесконечного цикла',()=>{
+ const [g,a,b]=setup(2,false);a.hp=20;b.hp=15;a.hand=[1629];b.hand=[1629]
+ E.runDev(g,0,{op:'mayhem',id:36401})
+ reply(g,1);assert.equal(g.pending.prompt.to,1)
+ reply(g,0);assert(!g.pending)
+ assert.equal(a.hp,20);assert.equal(b.hp,9)
+ assert.equal(g.events.filter(x=>x===36401).length,1)
+})
+test('Свойство ownsCthulhu для 36146 передаётся только владельцу колоды',()=>{
+ const [g,a]=setup(2,false);a.deck=[36151]
+ assert.equal(E.view(g,0).people[0].ownsCthulhu,true)
+ assert.equal(E.view(g,1).people[0].ownsCthulhu,undefined)
+})
+
 
