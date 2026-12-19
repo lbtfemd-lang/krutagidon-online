@@ -558,6 +558,24 @@ function controls(){
  return buttons+(room.host?missing.map(i=>button('Вернуть · '+esc(room.users[i].name),'recover('+i+')')+(room.offline.includes(i)&&g.phase==='play'?button('Пропускать ходы · '+esc(room.users[i].name),'ignore('+i+')'):'')).join(''):'')
 }
 function previews(){setPref('krut.zoom',getPref('krut.zoom','on')==='off'?'on':'off');settings()}
+function devSend(op,fields={}){if(!room?.dev||!room?.host)return toast('Доступно только с --local');send('dev',{op,...fields})}
+function devPanel(){
+ if(!room?.dev||!room?.host||g?.phase!=='play')return
+ const opts=g.people.map(x=>'<option value="'+x.i+'">'+esc(x.name)+' (♥'+x.hp+', ⚡'+x.power+')</option>').join('')
+ const givePresets=[[36005,'Шальная'],[36104,'Грешок'],[36120,'Защита'],[36126,'Яйца'],[36151,'Ктулху'],[1629,'Скейт'],[1632,'Сундук'],[1639,'Щит'],[1616,'Меч']].map(([id,l])=>button(l+' ('+id+')','$(&quot;#dev-card&quot;).value='+id)).join('')
+ const mayPresets=[[36401,'B:6♥ сильн.'],[36406,'G:обмен ♥'],[36414,'O:свои атаки'],[36416,'Q:рынок'],[36417,'R:обмен жетонов'],[1610,'Сброс (DLC)']].map(([id,l])=>button(l,'devSend(&quot;mayhem&quot;,{id:'+id+'})')).join('')
+ const body='<div class="dev-form">'+
+  '<p style="font-size:13px;color:#d6b8f5;margin:0">Только в режиме <code>--local</code>. На Radmin VPN этот режим отключён на сервере.</p>'+
+  '<div class="dev-box"><h4>1. Выдать карту игроку</h4><div class="dev-row"><select id="dev-target">'+opts+'</select><input id="dev-card" type="number" value="36005" placeholder="ID карты"><select id="dev-zone"><option value="hand">Рука</option><option value="deck">Верх колоды</option><option value="discard">Сброс</option><option value="field">Постоянки</option><option value="crew">Банда (на столе)</option><option value="hide">Притон</option></select>'+button('Выдать','devSend(&quot;give&quot;,{target:Number($(&quot;#dev-target&quot;).value),id:Number($(&quot;#dev-card&quot;).value),zone:$(&quot;#dev-zone&quot;).value})','primary')+'</div><div class="dev-chips">'+givePresets+'</div></div>'+
+  '<div class="dev-box"><h4>2. Статы и ход игрока</h4><div class="dev-row"><label>HP <input id="dev-hp" type="number" min="0" max="25" value="'+p.hp+'"></label><label>Мощь <input id="dev-pow" type="number" min="0" max="99" value="'+p.power+'"></label><label>Смерти <input id="dev-dth" type="number" min="0" max="20" value="'+p.deaths+'"></label></div><div class="dev-row" style="margin-top:8px">'+button('Применить HP/Мощь/Смерти','devSend(&quot;set&quot;,{target:Number($(&quot;#dev-target&quot;).value),hp:Number($(&quot;#dev-hp&quot;).value),power:Number($(&quot;#dev-pow&quot;).value),deaths:Number($(&quot;#dev-dth&quot;).value)})','primary')+button('Дать приз','devSend(&quot;set&quot;,{target:Number($(&quot;#dev-target&quot;).value),prize:true})')+button('Передать ход','devSend(&quot;setTurn&quot;,{target:Number($(&quot;#dev-target&quot;).value)})')+'</div></div>'+
+  '<div class="dev-box"><h4>3. Беспредел, легенда, барахолка, жетон</h4>'+
+  '<div class="dev-row"><input id="dev-mayhem" type="number" value="36401" placeholder="ID беспредела">'+button('Запустить беспредел','devSend(&quot;mayhem&quot;,{id:Number($(&quot;#dev-mayhem&quot;).value)})','primary')+'</div><div class="dev-chips">'+mayPresets+'</div>'+
+  '<div class="dev-row" style="margin-top:10px"><input id="dev-leg" type="number" value="'+(g.dlc?1632:36162)+'" placeholder="ID легенды">'+button('Наверх легенд','devSend(&quot;legend&quot;,{id:Number($(&quot;#dev-leg&quot;).value)})')+'<input id="dev-mkt" type="number" value="36104" placeholder="ID для рынка">'+button('В слот 1','devSend(&quot;market&quot;,{id:Number($(&quot;#dev-mkt&quot;).value),slot:0})')+'</div>'+
+  '<div class="dev-row" style="margin-top:10px"><input id="dev-sk" type="number" min="0" max="49" value="35" placeholder="0–49"><label style="font-size:13px;display:flex;align-items:center;gap:5px"><input id="dev-sk-trig" type="checkbox"> с эффектом</label>'+button('Выдать жетон','devSend(&quot;skull&quot;,{target:Number($(&quot;#dev-target&quot;).value),id:Number($(&quot;#dev-sk&quot;).value),trigger:$(&quot;#dev-sk-trig&quot;).checked})')+'</div></div>'+
+  '<div class="dev-box"><h4>4. Сброс зависшего выбора</h4><div class="dev-row">'+button('Очистить очередь решений / защиты','devSend(&quot;clearPending&quot;)','btn-danger')+'</div></div>'+
+  '</div>'
+ panel('Режим разработчика',body,'drawer')
+}
 function settings(){
  const zOn=getPref('krut.zoom','on')!=='off',zSz=getPref('krut.zoomSize','m'),am=animMode(),mu=isMuted()
  const grid='<div class="settings-grid">'+
@@ -667,6 +685,7 @@ const paths={
  reset:'M4 7A10 10 0 1 1 2 15h3a7 7 0 1 0 2-6l4 3H1V2z',
  help:'M10 17v-2c0-5 6-4 6-8s-8-4-8 1H4C4-2 20-2 20 7c0 6-6 6-6 10zM10 19h4v4h-4z',
  star:'M12 0l3 9 9 3-9 3-3 9-3-9-9-3 9-3z',
+ dev:'M21 7.5a5.5 5.5 0 0 1-7.4 5.2L6.4 19.9a2 2 0 1 1-2.8-2.8l7.2-7.2A5.5 5.5 0 0 1 16.5 3l-3 3 2.5 2.5 3-3a5.5 5.5 0 0 1 2 2z',
  sound:'M3 9h4l5-4v14l-5-4H3zm12-2a6 6 0 0 1 0 10m3-13a10 10 0 0 1 0 16M15.5 7.5c1.8 1.8 1.8 7.2 0 9l-1.4-1.4c1-.9 1-5.3 0-6.2z',
  mute:'M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5M14.6 9.6l1.4-1.4 2.5 2.4 2.5-2.4 1.4 1.4-2.5 2.4 2.5 2.4-1.4 1.4-2.5-2.4-2.5 2.4-1.4-1.4 2.5-2.4z'}
 const icon=(k,cl='')=>'<svg aria-hidden="true" class="ico '+cl+'" viewBox="0 0 24 24"><path fill-rule="evenodd" d="'+(paths[k]||paths.star)+'"/></svg>'
@@ -1113,7 +1132,8 @@ function drawTable(){
  $('#aim-dim').hidden=!targeting
  if(!targeting)clearAimArrow()
  const pingHtml=!room.local&&pingMs!=null?'<span id="pingIndicator" class="ping '+(pingMs<80?'':pingMs<200?'mid':'slow')+'"><i></i>'+pingMs+' мс</span>':'<span id="pingIndicator"></span>'
- $('#live').innerHTML='<header><div class="brand"><h1>Крутагидон</h1><small>'+(g.dlc?'Братство конца':'Базовая игра')+'</small></div><div class="flex">'+playerOrder.map(x=>person(x)).join('')+'</div><div class="tools"><div class="flex">'+tool(isMuted()?'mute':'sound',isMuted()?'Включить звук':'Выключить звук','toggleMute()','soundBtn',isMuted()?'muted':'')+tool('log','Партия','settings()','finish')+tool('full','На весь экран','fullscreen()')+tool('help','Управление','assistance()')+'</div><div class="meta-line">'+pingHtml+'<span>Ход '+g.round+' · Жетоны '+g.tokens+'</span></div></div></header>'+
+ const devBtn=room.dev&&room.host&&g.phase==='play'?tool('dev','Режим разработчика (--local)','devPanel()','devBtn','dev-btn'):''
+ $('#live').innerHTML='<header><div class="brand"><h1>Крутагидон</h1><small>'+(g.dlc?'Братство конца':'Базовая игра')+'</small></div><div class="flex">'+playerOrder.map(x=>person(x)).join('')+'</div><div class="tools"><div class="flex">'+devBtn+tool(isMuted()?'mute':'sound',isMuted()?'Включить звук':'Выключить звук','toggleMute()','soundBtn',isMuted()?'muted':'')+tool('log','Партия','settings()','finish')+tool('full','На весь экран','fullscreen()')+tool('help','Управление','assistance()')+'</div><div class="meta-line">'+pingHtml+'<span>Ход '+g.round+' · Жетоны '+g.tokens+'</span></div></div></header>'+
  '<div id="shops">'+shop(icon('crown')+'Легенда','legend',[g.legend],1)+shop('Барахолка','market',g.market,5)+shop('Шальная магия','magic',[g.magic?36005:null],1)+'</div>'+
  '<div id="mid"><div class="feed"><h3>'+icon('log')+'Ход партии<button onclick="journal()">Все события ›</button></h3>'+g.log.slice(0,4).reverse().map(eventLine).join('')+'</div>'+
  '<div class="center"><div id="played" class="row played">'+face.map((c,i)=>tableCard(c,'','--r:'+Math.max(-3,Math.min(3,(i-(face.length-1)/2)*2))+'deg;margin-inline:'+Math.min(7,(915/face.length-123)/2)+'px')).join('')+'</div>'+(face.length?'':announcement)+caption+'</div>'+

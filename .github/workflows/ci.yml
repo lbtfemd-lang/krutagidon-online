@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax check
+        run: |
+          node --check engine.js
+          node --check server.js
+          node --check client.js
+          node --check build_quick.js
+
+      - name: Verify standalone build
+        run: node build_quick.js
+
+      - name: Run rules tests
+        run: node rules.test.js
+
+      - name: Run card ID scenarios
+        run: node scenarios.js
+
+      - name: Run 240 simulated games
+        run: node test.js

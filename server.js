@@ -82,6 +82,7 @@ function api(m){
  }
  else if(m.action==='finish'){check(host&&s.game?.phase==='play');E.command(s.game,0,{action:'finish'})}
  else if(m.action==='ignore'){check(host&&offline().includes(m.index)&&s.game?.phase==='play');ignored.add(m.index)}
+ else if(m.action==='dev'){check(local,'Режим разработчика доступен только с --local');check(host&&s.game?.phase==='play','Доступно только хосту во время партии');E.runDev(s.game,who,m)}
  else{
  check(s.game&&!s.paused&&!offline().length,'Пауза. Ожидается подключение игроков')
  check(m.target==null||Number.isInteger(m.target),'Недопустимая цель')
@@ -102,7 +103,7 @@ function api(m){
  }}
  s.rev++;save(s)
  }
- return {host,who,local,paused:state.paused,options:state.options,rev:state.rev,users:state.users.map(({name,avatar,ready})=>({name,avatar,ready})),offline:offline(),ignored:[...ignored],invite:host?origin+'/#'+state.invite:null,game:state.game?E.view(state.game,who):null}
+ return {host,who,local,dev:local,paused:state.paused,options:state.options,rev:state.rev,users:state.users.map(({name,avatar,ready})=>({name,avatar,ready})),offline:offline(),ignored:[...ignored],invite:host?origin+'/#'+state.invite:null,game:state.game?E.view(state.game,who):null}
 }
 const assets=new Map([['/','index.html'],['/client.js','client.js'],['/avatars.png','avatars.png'],['/Карты/Рубашки/Общая.png','Карты/Рубашки/Общая.png'],...require('./Карты/cards.json').map(x=>['/Карты/'+x.file,'Карты/'+x.file])])
 for(let i=0;i<66;i++)if(i<50||i>=58)assets.set('/tokens/'+i+'.png','tokens/'+i+'.png')

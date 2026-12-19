@@ -40,17 +40,19 @@ function command(g,i,m){
   }
  }else check(m.action!=='answer')
  const actor=pending?.actor??i,move=pending?.move??Object.fromEntries(['action','target','index','id','trait'].filter(k=>m[k]!=null).map(k=>[k,m[k]]))
+ const isDev=!!pending?.dev
  const answers=pending?[...pending.answers,answer]:[],rolls=pending?[...pending.rolls]:[]
  const draft=structuredClone(base)
  run={answers,rolls,roll:0,step:0,game:draft}
  try{
-  perform(draft,actor,move)
+  if(isDev)performDev(draft,actor,move)
+  else perform(draft,actor,move)
   draft.people.forEach((v,j)=>Object.assign(g.people[j],v))
   Object.assign(g,draft,{people:g.people});delete g.pending
  }catch(e){
   if(!(e instanceof Need))throw e
   // Only view() may project this draft. Never send the replay tape or other hands.
-  g.pending={actor,move,answers,rolls,prompt:e.prompt,open:e.open,snapshot:draft}
+  g.pending={actor,move,answers,rolls,prompt:e.prompt,open:e.open,snapshot:draft,...(isDev?{dev:true}:{})}
   if(e.open)g.pending.batch=entropy(2147483647)
  }finally{run=null}
 }
@@ -1033,5 +1035,72 @@ function view(g,i){
  return {...other,topCard:(i===j?p.crew.includes(1736):g.turn===i&&(people[i].crew.includes(1736)||people[i].reveal))?deck.at(-1):undefined,skulls:skulls.map(k=>i===j||p.revealed?.includes(k)||!secret.includes(k)||g.phase==='end'?k:-1),deckCount:deck.length,handCount:hand.length,...(i===j?{hand,offers,hide,traits}:{})}
  })}
 }
-module.exports={payment,create,command,view,finish,check,targets,defs,cost,vp,gangAttacks,hit,score}
+const knownCardIds=new Set(db.map(x=>x.id))
+function performDev(g,i,m){
+ const t=g.people[m.target??i]
+ if(m.op==='mayhem'){
+  const c=Number(m.id);check(event(c),'Нужен ID беспредела (36400–36425 или 1605–1610)')
+  breakCard(g,c,null,0,null,g.turn,null)
+  return
+ }
+ if(m.op==='skull'){
+  const k=Number(m.id);check(t&&Number.isInteger(k)&&k>=0&&k<50,'Нужен жетон 0–49')
+  t.skulls.push(k);t.deaths++;log(g,'[DEV] '+t.name+' получил жетон '+k)
+  if(m.trigger)skullEffect(g,t,k)
+  return
+ }
+ throw Error('Неизвестная dev-операция')
+}
+function runDev(g,i,m){
+ check(g&&g.phase==='play','Доступно только во время партии')
+ if(m.op==='clearPending'){delete g.pending;g.queue=[];g.choice=null;log(g,'[DEV] Очередь решений очищена');return}
+ if(m.op==='mayhem'||(m.op==='skull'&&m.trigger)){
+  check(!g.pending&&!g.queue.length,'Сначала заверши или очисти текущее решение')
+  const move={op:m.op,target:m.target??i,id:Number(m.id),trigger:!!m.trigger}
+  const draft=structuredClone(g)
+  run={answers:[],rolls:[],roll:0,step:0,game:draft}
+  try{
+   performDev(draft,i,move)
+   draft.people.forEach((v,j)=>Object.assign(g.people[j],v))
+   Object.assign(g,draft,{people:g.people});delete g.pending
+  }catch(e){
+   if(!(e instanceof Need))throw e
+   g.pending={actor:i,move,answers:[],rolls:[],prompt:e.prompt,open:e.open,snapshot:draft,dev:true}
+   if(e.open)g.pending.batch=entropy(2147483647)
+  }finally{run=null}
+  return
+ }
+ const t=g.people[m.target??i];check(t,'Игрок не найден')
+ if(m.op==='give'){
+  const c=Number(m.id),zone=m.zone||'hand'
+  check(knownCardIds.has(c),'Неизвестный ID карты: '+c)
+  check(['hand','deck','discard','field','crew','hide'].includes(zone),'Неизвестная зона')
+  t[zone].push(c)
+  log(g,'[DEV] '+t.name+' + '+zone,c)
+ }else if(m.op==='set'){
+  if(m.hp!=null){const v=Number(m.hp);check(Number.isInteger(v)&&v>=0&&v<=25,'HP должно быть 0–25');t.hp=v}
+  if(m.power!=null){const v=Number(m.power);check(Number.isInteger(v)&&v>=0&&v<=99,'Мощь 0–99');t.power=v}
+  if(m.deaths!=null){const v=Number(m.deaths);check(Number.isInteger(v)&&v>=0&&v<=20,'Смерти 0–20');t.deaths=v}
+  if(m.prize===true)g.prize=t.i
+  if(m.prize===false&&g.prize===t.i)g.prize=-1
+  log(g,'[DEV] Изменены статы: '+t.name)
+ }else if(m.op==='skull'){
+  const k=Number(m.id);check(Number.isInteger(k)&&k>=0&&k<50,'Нужен жетон 0–49')
+  t.skulls.push(k);t.deaths++;log(g,'[DEV] '+t.name+' получил жетон '+k)
+ }else if(m.op==='legend'){
+  const c=Number(m.id);check(type(c)==='legend','Нужен ID легенды')
+  g.lock=false;g.legends=g.legends.filter(x=>x!==c);g.legends.unshift(c)
+  log(g,'[DEV] Наверх легенд поставлена',c)
+ }else if(m.op==='market'){
+  const c=Number(m.id),slot=Math.max(0,Math.min(4,Number(m.slot)|0))
+  check(knownCardIds.has(c),'Неизвестный ID карты: '+c)
+  g.market[slot]=c
+  log(g,'[DEV] Барахолка ['+(slot+1)+']',c)
+ }else if(m.op==='setTurn'){
+  g.turn=t.i;g.drafting=false;g.between=false;g.choice=null;delete g.pending;g.queue=[]
+  begin(g)
+  log(g,'[DEV] Ход передан: '+t.name)
+ }else throw Error('Неизвестная dev-операция')
+}
+module.exports={payment,create,command,view,finish,check,targets,defs,cost,vp,gangAttacks,hit,score,runDev}
 

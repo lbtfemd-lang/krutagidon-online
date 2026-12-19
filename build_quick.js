@@ -20,7 +20,7 @@ let eng = engine
   .replace("const {randomInt:entropy}=require('node:crypto')\n", '')
   .replace("const db=require('./Карты/cards.json')", 'const db=' + cards.trim())
   .replace(
-    'module.exports={payment,create,command,view,finish,check,targets,defs,cost,vp,gangAttacks,hit,score}',
+    'module.exports={payment,create,command,view,finish,check,targets,defs,cost,vp,gangAttacks,hit,score,runDev}',
     'return {db,payment,create,command,view,finish,check,targets,defs,cost,vp,gangAttacks,hit,score}'
   )
 if (/require\(/.test(eng)) throw new Error('Unexpected require() remaining in browser engine')

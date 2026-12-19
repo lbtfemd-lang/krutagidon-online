@@ -76,7 +76,7 @@ test('Беспредел O разрешает выбрать защиту от �
  assert.equal(b.hp,20);assert.deepEqual(b.discard,[36120])
 })
 test('Одновременный сброс принимает ответы в любом порядке, переживает сохранение и не открывает чужой выбор',()=>{
- const [g,a,b]=setup();a.deck=[36103,36003,36003,36003,36003];b.hand=[36112,36001]
+ const [g,a,b]=setup();a.deck=[36103,36003,36003,36003,36003];b.hand=[36112,36001];g.legends=[...Array(29).fill(1614),1613]
  event(g,1610)
  assert.deepEqual(E.view(g,0).decision.options.map(o=>o.card),[36003,36103])
  assert.deepEqual(E.view(g,1).decision.options.map(o=>o.card),[36112,36001])
@@ -179,7 +179,7 @@ test('Все верхние карты видны до первого решен
  reply(g,1);reply(g,0);assert.deepEqual(b.discard,[36112]);assert.deepEqual(c.deck,[36108])
 })
 test('Два ствола предлагают вторую цель после возрождения первой',()=>{
- const [g,a,b,c]=setup(3);b.hp=3;g.tokens=1;g.bag=[32];cast(g,1615)
+ const [g,a,b,c]=setup(3);b.hp=3;g.tokens=1;g.bag=[32];g.legends=[1614];cast(g,1615)
  assert.equal(E.view(g,0).people[1].hp,20);reply(g,0);assert.equal(b.hp,15);assert.equal(a.kills,1)
 })
 test('Легендарный замок позволяет задать нижнюю карту для бесплатного получения',()=>{
@@ -384,3 +384,17 @@ test('Палочка-прерывалочка и Плетентакли сохр
  const [g,a,b]=setup();b.hand=[36120,36120];cast(g,1626);reply(g,1)
  assert.equal(a.power,2);cast(g,1627);reply(g,1);assert.equal(a.power,5);assert.equal(b.hp,20)
 })
+
+test('Режим разработчика выдаёт карты, меняет статы и корректно ставит беспредел в очередь защиты',()=>{
+ const [g,a,b]=setup(2,false)
+ E.runDev(g,0,{op:'give',target:1,id:36120,zone:'hand'})
+ E.runDev(g,0,{op:'set',target:1,hp:12,power:7,prize:true})
+ assert.deepEqual(b.hand,[36120]);assert.equal(b.hp,12);assert.equal(b.power,7);assert.equal(g.prize,1)
+ E.runDev(g,0,{op:'mayhem',id:36401})
+ assert(g.pending&&g.pending.dev===true&&g.pending.prompt.to===1)
+ reply(g,1,1)
+ assert(!g.pending);assert.equal(b.hp,12);assert.deepEqual(b.discard,[36120])
+ E.runDev(g,0,{op:'clearPending'})
+ assert(!g.pending)
+})
+
