@@ -230,7 +230,7 @@ test('Бубенцы дают закрытую легенду снизу за 9,
   const [g,a]=setup();g.prize=0;g.legends=[1621,1613];a.hand=[1611]
   dice([3,n-3],cmd=>cmd(g,0,{action:'play',index:0}))
   const idx=g.pending.prompt.options.findIndex(x=>x.card===999)
-  assert.equal(idx>=0,n===9);reply(g,Math.max(idx,0))
+  assert(!g.pending.prompt.options.some(x=>x.card===1621));assert.equal(idx>=0,n===9);reply(g,Math.max(idx,0))
   if(n===9){assert.equal(a.deck[0],1613);assert.deepEqual(g.legends,[1621])}
  }
 })
@@ -497,20 +497,20 @@ test('36113 при отражении фамильяром раскрывает 
  assert.equal(a.hp,17)
  assert(g.log.some(l=>l.msg.includes('раскрывает')&&l.c===36104))
 })
-test('Две копии Нипутю (36100) складываются, а Фамильярово варево (1635) кладёт 2 фамильяров на верх',()=>{
+test('Нипутю расходуется на само Варево, два фамильяра приходят в сброс',()=>{
  const [g,a]=setup();a.hand=[36100,36100];a.power=20
  send(g,0,'play',{index:0});send(g,0,'play',{index:0})
- assert.equal(a.onTop,2)
+ assert.equal(a.onTop,1)
  g.legends=[1635];g.lock=false;g.reserve=[36426,36427];const dLen=a.deck.length
  send(g,0,'buy',{id:1635})
  assert.equal(a.onTop,0)
- assert.equal(a.deck.length,dLen+2)
- assert(a.deck.slice(-2).every(x=>x===36426||x===36427))
+ assert.equal(a.deck.length,dLen)
+ assert.deepEqual(a.discard.slice().sort(),[36426,36427])
 })
-test('Распальцун (36124) при 6+ жетонах не отнимает мощь от ранее сыгранных Знаков',()=>{
- const [g,a]=setup(2,false);a.skulls=[0,1,2,3,4,5];a.deaths=6;a.hand=[36001,36124]
+test('Распальцун — 4 + 5 − 6 оставляет 3 мощи',()=>{
+ const [g,a]=setup(2,false);a.skulls=[0,1,2,3,4,5];a.deaths=6;a.power=3;a.hand=[36001,36124]
  send(g,0,'play',{index:0});send(g,0,'play',{index:0})
- assert.equal(a.power,1)
+ assert.equal(a.power,3)
 })
 test('Беспредел B (36401) не спрашивает слабых и не перекладывает урон на второго после защиты',()=>{
  const [g,a,b,c]=setup(3,false);a.hp=20;b.hp=15;c.hp=10;a.hand=[36120];b.hand=[36120];c.hand=[36120]
@@ -929,4 +929,197 @@ test('Возврат жетона после исчерпания запаса �
  cast(g,36104);cast(g,36125);if(g.pending)reply(g,0)
  assert.equal(g.tokens,1);assert(g.finalTurn);send(g,0,'end');send(g,0,'discard',{index:0})
  assert.equal(g.phase,'end')
+})
+test('Семь банд · предпросмотр и притон совпадают с эмблемами и тиражом карт',()=>{
+ const stock={
+  1700:[1701,1702,1703,1704,1705,1706,1707,1708,1709],
+  1710:[1711,1712,1714,1714,1714,1714],
+  1713:[1715,1715,1715,1716,1717,1718],
+  1719:[1720,1721,1722,1723,1723,1723,1723,1723,1724,1725],
+  1726:[1727,1728,1729],
+  1730:[1731,1731,1731,1732,1733,1734],
+  1735:[1736,1737,1738,1739,1740]
+ }
+ for(const id of Object.keys(stock).map(Number)){
+  const g=E.create([{name:'A',avatar:0},{name:'B',avatar:1}],{first:0,dlc:true})
+  const preview=E.view(g,0).gangRosters[id]
+  send(g,0,'gang',{id})
+  const a=g.people[0]
+  assert.deepEqual(preview,stock[id])
+  assert.deepEqual([...a.hide,...a.crew].sort(),stock[id])
+ }
+})
+test('Лобкотрясы · призываются Бобриком, крысам недоступны',()=>{
+ const [g,a,b]=setup()
+ send(g,0,'summon',{id:1714});assert.equal(a.hide.filter(c=>c===1714).length,3)
+ send(g,0,'end');cast(g,36106)
+ assert(E.view(g,1).summonInfo.ready)
+ assert.throws(()=>send(g,1,'summon',{id:1714}))
+ send(g,1,'summon',{id:1715});assert.deepEqual(b.crew,[1715])
+})
+
+test('Надмозг — рука со скриншота не даёт сброса и урона, причина видна в журнале',()=>{
+ const [g,a,b]=setup();b.hp=10;b.hand=[36005,36001,36001,36001];a.power=1
+ cast(g,36114)
+ assert.equal(a.power,3);assert.equal(b.hp,10);assert.equal(b.hand.length,4)
+ assert(E.view(g,1).log.some(l=>l.c===36114&&l.msg.includes('Без сброса')))
+})
+test('Надмозг — жертва выбирает только среди карт от 5 включительно',()=>{
+ const [g,a,b]=setup(2,false);b.hand=[36001,36112,36101]
+ cast(g,36114);assert.deepEqual(E.view(g,1).decision.options.map(o=>o.card),[36112,36101])
+ reply(g,1);assert.deepEqual(b.discard,[36101]);assert.equal(b.hp,20)
+})
+for(const costly of [true,false])test('Надмозг — защита, дорогая карта в руке '+costly,()=>{
+ const [g,a,b]=setup(2,false);b.hand=costly?[36106,36112]:[36106]
+ cast(g,36114);reply(g,1);assert.equal(b.hp,costly?18:23)
+})
+for(const source of [1637,1736])test('Раскрытые колоды видны всем за столом, включая владельца — '+source,()=>{
+ const [g,a,b,c]=setup(3);b.deck=[];b.discard=[36112];g.magic=0
+ if(source===1736)a.crew=[1736]
+ cast(g,source===1736?36001:1637)
+ for(let i=0;i<3;i++){
+  const seats=E.view(g,i).people
+  assert.equal(seats[1].topCard,36112);assert.equal(seats[2].topCard,36001)
+  assert.equal(seats[0].topCard,i===0&&source===1736?36001:undefined)
+ }
+ send(g,0,'end');assert.equal(E.view(g,0).people[2].topCard,undefined)
+})
+test('Арена удваивает массовую атаку для всех целей, следующую уже нет',()=>{
+ const [g,a,b,c]=setup(3,false);a.field=[36153];b.hp=1;g.bag=[9];g.tokens=1
+ cast(g,36112);assert.equal(c.hp,6);assert(a.discard.includes(36153))
+ cast(g,36104,2);assert.equal(c.hp,1)
+})
+test('Чегой-то — полученный за первую смерть приз не усиливает ту же атаку',()=>{
+ const [g,a,b,c]=setup(3,false);a.field=[36132];g.prize=null;b.hp=1;g.bag=[9];g.tokens=1
+ cast(g,36146);assert.equal(g.prize,0);assert.equal(c.hp,17)
+})
+
+test('Бубенцы — открытый Замок за 6 доступен при броске 7, если он остался последним',()=>{
+ const [g,a]=setup();g.legends=[1621];a.hand=[1611]
+ dice([3,4],cmd=>cmd(g,0,{action:'play',index:0}))
+ const idx=g.pending.prompt.options.findIndex(x=>x.card===1621)
+ assert(idx>0);reply(g,idx);assert.equal(a.deck[0],1621);assert.equal(g.legends.length,0)
+})
+
+for(const seats of [2,3])test('Ведущий организатор · пропустивший не получает карту за легенду · '+seats,()=>{
+ const [g,a,b,c]=setup(seats);g.events=[1609];g.legends=[1621,1613];b.hand=[36112]
+ cast(g,36432);assert.match(g.pending.prompt.title,/Пропустить/);reply(g,1)
+ if(c){reply(g,1);assert.equal(g.pending.prompt.to,2);reply(g,0);assert.deepEqual(c.hand,[36112]);assert.equal(b.deck[0],1613)}
+ else {assert.deepEqual(b.hand,[36112]);assert.equal(g.legends.length,2)}
+ assert(!g.pending);assert.deepEqual(a.hand,[])
+})
+for(const direct of [true,false])test('Последние 4 жизни и жетон 13 · '+(direct?'свойство':'беспредел D'),()=>{
+ const [g,a]=setup(2,false);a.hp=4;g.bag=[13];g.tokens=1
+ if(direct){a.trait=63;send(g,0,'trait');assert.equal(a.hand.length,1)}
+ else {a.hand=[36001];E.runDev(g,0,{op:'mayhem',id:36403});reply(g,1)}
+ assert.equal(a.hp,direct?12:20);assert.equal(g.prize,-1);assert.equal(a.kills,0);assert.deepEqual(a.skulls,[13])
+})
+test('Константин через две Шальные магии · свойства действуют вместе до следующей легенды',()=>{
+ const [g,a,b]=setup(2,false);a.trait=58;b.trait=59;b.deck=[36165];g.legends=[36167,36160]
+ cast(g,36005);const first=a.temp;cast(g,36005)
+ assert.equal(a.temp,first);assert.equal(new Set([58,59,a.temp,...a.extraTraits]).size,4)
+ assert.deepEqual(b.discard,[36165]);assert.deepEqual(E.view(g,0).people[0].extraTraits,a.extraTraits)
+ a.power=25;send(g,0,'buy',{id:36167});assert.equal(a.temp,null);assert(!a.extraTraits);assert.equal(a.trait,58)
+})
+test('Константин · ранее полученное дополнительное свойство можно активировать',()=>{
+ const [g,a]=setup(2,false);a.temp=61;a.extraTraits=[63];send(g,0,'trait')
+ assert.equal(a.hp,16);assert.equal(a.hand.length,1)
+})
+test('Беспредел E · сравнение после защиты, при равенстве штраф обоим',()=>{
+ const [g,a,b,c]=setup(3,false);a.hand=[36112,36106];b.hand=[36101];c.hand=[36101]
+ E.runDev(g,0,{op:'mayhem',id:36404});reply(g,1)
+ assert.deepEqual(a.discard,[36106]);for(const p of [b,c])assert.deepEqual(p.discard,[36000,36000])
+})
+for(const card of [36401,36112])test('Беспредел J · уничтожение своей карты только при получении · '+card,()=>{
+ const [g,a]=setup(2,false);g.main.push(card);E.runDev(g,0,{op:'mayhem',id:36409});reply(g,1);reply(g,0)
+ assert.equal(a.deck.length,card===36401?10:9);assert.equal(g.main.length,10)
+ if(card===36401)assert(g.events.includes(card));else assert(a.discard.includes(card))
+})
+test('Нипутю дважды · обе инструкции относятся к первой покупке',()=>{
+ const [g,a]=setup(2,false);cast(g,36100);cast(g,36100);a.power=10
+ for(let i=0;i<2;i++)send(g,0,'buy',{id:36005})
+ assert.equal(a.deck.at(-1),36005);assert.deepEqual(a.discard,[36005])
+})
+test('Выбор свойств скрыт от соперника до конца подготовки',()=>{
+ const g=E.create([{name:'A'},{name:'B'}],{first:0,dlc:false})
+ const pick=i=>send(g,i,'pick',{trait:g.people[i].traits[0],id:g.people[i].offers[0]})
+ pick(0);assert.equal(E.view(g,1).people[0].trait,undefined);assert(E.view(g,0).people[0].trait)
+ pick(1);assert.equal(E.view(g,1).people[0].trait,g.people[0].trait)
+})
+
+test('Получение бесплатной легенды снимает все свойства Константина',()=>{
+ const [g,a]=setup();a.temp=61;a.extraTraits=[63];a.hand=[36112];g.legends=[1621,1613]
+ E.runDev(g,0,{op:'mayhem',id:1609});reply(g,1)
+ if(g.pending)reply(g,0)
+ assert.equal(a.deck[0],1613);assert.equal(a.temp,null);assert(!a.extraTraits)
+})
+test('Шальная магия и Ктулху · Р’льех направляет уничтожение жетоном владельца даже до возврата',()=>{
+ const [g,a,b]=setup(2,false);b.deck=[36151];b.hand=[36112,36112];b.hp=1;g.bag=[12];g.tokens=1
+ cast(g,36005);assert(!g.pending);assert.deepEqual(a.discard,[36112])
+ assert.deepEqual(b.discard,[36112,36151]);assert.equal(E.view(g,0).rlyehOwner,1)
+})
+test('Ктулху атакует и пустую руку · Пробка расходуется без урона жертве',()=>{
+ const [g,a,b]=setup();b.counter=true;a.hand=[36151]
+ dice([2,3],cmd=>cmd(g,0,{action:'play',index:0}))
+ assert.equal(a.hp,15);assert.equal(b.hp,20);assert(!b.counter)
+})
+test('Беспредел O · сам Надмозг в руке стоит 5, защита лечит на 3 и даёт штраф 5',()=>{
+ const [g,a]=setup(2,false);a.hand=[36114,36106]
+ E.runDev(g,0,{op:'mayhem',id:36414});reply(g,1)
+ assert.equal(a.hp,18);assert.equal(a.power,0);assert.deepEqual(a.discard,[36106])
+})
+test('Беспредел Q · два разных источника с рынка не разыгрывают мощь и добор',()=>{
+ const [g,a,b]=setup();g.market=[36104,36123,36103,36103,36103]
+ E.runDev(g,0,{op:'mayhem',id:36416})
+ assert.equal(b.hp,5);assert.equal(a.hand.length,0);assert.equal(a.power,0);assert.equal(g.market.length,5)
+})
+test('Беспредел R · закрытый выбор обоих игроков и повторное сокрытие секретиков',()=>{
+ const [g,a,b]=setup();a.skulls=[35,32];b.skulls=[26,44];a.revealed=[35];b.revealed=[26];a.deaths=b.deaths=2
+ E.runDev(g,0,{op:'mayhem',id:36417});reply(g,0,1)
+ assert.equal(E.view(g,0).decision.to,0);assert.deepEqual(b.skulls,[26,44]);reply(g,0,0)
+ assert.deepEqual(E.view(g,0).people[1].skulls,[44,-1]);assert.deepEqual(E.view(g,1).people[0].skulls,[32,-1])
+ assert.equal(a.deaths+b.deaths,4)
+})
+test('Контроль разума · чужой магангстер без атаки не передаёт пассивку',()=>{
+ const [g,a,b]=setup();b.crew=[1711];cast(g,1619)
+ assert.deepEqual(a.crew,[]);assert.deepEqual(b.crew,[1711]);assert.equal(a.power,1);assert.equal(a.hand.length,1);assert(!g.pending)
+})
+test('Кот Чернокот через Шальную магию · Кот уничтожен, Лорд остаётся у сыгравшего',()=>{
+ const [g,a,b]=setup();g.destroyed=Array.from({length:12},(_,i)=>36158+i).filter(x=>x!==36162)
+ b.deck=[1620];cast(g,36005);assert(g.destroyed.includes(1620));assert.equal(a.deck.at(-1),36162)
+ assert(!b.discard.includes(1620));assert.equal(a.power,4)
+})
+test('Палочка-расчленялочка · Маша и две другие легенды без повторов и без участия владельца',()=>{
+ const [g,a,b]=setup();g.destroyed=Array.from({length:12},(_,i)=>36158+i).filter(x=>![36159,36162,36166].includes(x))
+ const crypto=require('node:crypto'),path=require.resolve('./engine'),old=require.cache[path],rng=crypto.randomInt
+ let local
+ try{crypto.randomInt=n=>n-1;delete require.cache[path];local=require(path)}
+ finally{crypto.randomInt=rng;require.cache[path]=old}
+ a.hand=[1625];b.hand=[36101];local.command(g,0,{action:'play',index:0})
+ assert.equal(a.hp,20);assert.equal(b.hp,8);assert.equal(b.discard.filter(x=>x===36000).length,2)
+ assert.deepEqual(g.log.filter(l=>l.k==='group').map(l=>l.c).reverse(),[36166,36159,36162])
+})
+test('Пробка · ответный удар после решения о сбросе раскрытой карты',()=>{
+ const [g,a,b]=setup();b.counter=true;b.deck=[36112];cast(g,36128)
+ assert(g.pending);assert(!E.view(g,0).log.some(l=>l.k==='dice'))
+ dice([1,2],cmd=>cmd(g,0,{action:'answer',index:1}))
+ assert.equal(a.hp,17);assert.deepEqual(b.discard,[36112]);assert(!b.counter)
+})
+test('Скейт и Щит · воссозданная атака не даёт забрать исходную карту',()=>{
+ const [g,a,b,c]=setup(3);b.hand=[1629];c.hand=[1639]
+ cast(g,36104);reply(g,1);reply(g,1);reply(g,1)
+ assert(!g.pending);assert.equal(c.hp,20);assert.deepEqual(c.discard,[1639]);assert.deepEqual(a.played,[36104])
+})
+test('Щит против Шальной магии · изымается ровно одна чужая карта',()=>{
+ const [g,a,b]=setup();b.deck=[36104];b.hand=[1639];cast(g,36005);reply(g,1);reply(g,1)
+ assert.deepEqual(a.played,[36005]);assert.deepEqual(b.hand,[36104]);assert.deepEqual(b.discard,[])
+ assert(g.destroyed.includes(1639));assert.equal(b.hp,20)
+})
+test('Катюша · сброшенная защита активирует уничтожение один раз',()=>{
+ const [g,a,b]=setup();a.crew=[1721];a.discard=[36003,36003];b.hand=[36120]
+ cast(g,36104);reply(g,1);reply(g,1);assert(!g.pending);assert.deepEqual(a.discard,[36003]);assert.equal(b.hp,20)
+})
+test('Горькая попка · антимагия возвращает карту на руку вместо верха колоды',()=>{
+ const [g,a,b]=setup();b.deck=[1612];strike(g,1739)
+ assert.deepEqual(b.hand,[1612]);assert.equal(b.deck.length,0);assert(!a.field.includes(1612))
 })

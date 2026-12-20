@@ -78,6 +78,20 @@ function api(m){
  s.users.forEach((u,i)=>u.ready=i===0);s.game=null;s.paused=false;ignored.clear();recover.clear()
  }
  else if(m.action==='ready'){check(!host&&!s.game);s.users[who].ready=!!m.ready}
+ else if(m.action==='seats'){
+ check(host&&!s.game&&s.users.length>=3,'Места меняет хост в лобби')
+ const i=m.index
+ check(Number.isInteger(i)&&(i===0||i>=2&&i<s.users.length),'Неверное место')
+ const first=s.options.first>=2?s.users[s.options.first-1]:null
+ // Keep the host at seat zero and the selected starter attached to their account.
+ for(let j=i||s.users.length-1;j>=2;j--){
+  const k=i?j-1:crypto.randomInt(1,j+1)
+  ;[s.users[j],s.users[k]]=[s.users[k],s.users[j]]
+  if(i)break
+ }
+ if(first)s.options.first=s.users.indexOf(first)+1
+ s.users.forEach((u,j)=>u.ready=j===0)
+ }
  else if(m.action==='options'){
  check(host&&!s.game)
  const limit=(v,min,max,fallback)=>{
@@ -150,7 +164,7 @@ const server=http.createServer(async(req,res)=>{
  }else{
  if(req.url==='/cards'){
  let files=Object.fromEntries(require('./Карты/cards.json').map(x=>[x.id,x.file]))
- res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({files,cost:E.cost,vp:E.vp,targets:E.targets,defs:E.defs,gangAttacks:E.gangAttacks,partial:[36151,36414,36416,36417,1619,1620,1625,1628,1629,1639,1721,1739,36005]}));return
+ res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({files,copies:Object.fromEntries(require('./Карты/cards.json').map(x=>[x.id,x.copies])),cost:E.cost,vp:E.vp,targets:E.targets,defs:E.defs,gangAttacks:E.gangAttacks,partial:[36151,36414,36416,36417,1619,1620,1625,1628,1629,1639,1721,1739,36005]}));return
  }
  let reqPath=decodeURIComponent(req.url.split('?')[0])
  if(reqPath==='/favicon.ico'){res.writeHead(204);res.end();return}

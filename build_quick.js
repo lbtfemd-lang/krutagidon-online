@@ -29,7 +29,7 @@ const E=(()=>{
 ${eng}
 })()
 const files=Object.fromEntries(E.db.map(x=>[x.id,x.file]))
-db={...E,files,partial:[36151,36414,36416,36417,1619,1620,1625,1628,1629,1639,1721,1739,36005]}
+db={...E,files,copies:Object.fromEntries(E.db.map(x=>[x.id,x.copies])),partial:[36151,36414,36416,36417,1619,1620,1625,1628,1629,1639,1721,1739,36005]}
 let match,slot='krut.quick.v1'
 function beginQuick(){
  const name=localStorage.getItem('name')||'Игрок 1'
@@ -75,7 +75,7 @@ function settings(){
   button(mu?'Вкл. звук':'Выкл. звук','toggleMute()',mu?'':'active')+
   button('Тест звука','AudioFX.unlock();AudioFX.play(&quot;legend&quot;)')+
   '</div></div></div>'
- panel('Партия','<p style="margin:0 0 8px">Ты управляешь обоими игроками. Рука меняется автоматически.<br>Жетоны · '+g.tokens+'　Легенды · '+g.legendCount+'　Основная колода · '+g.mainCount+'</p>'+grid+'<div class="options">'+button('Новая партия','newRound()')+button('Каталог карт','encyclopedia()')+button('Продолжить','closePanel()','primary')+'</div>')
+ panel('Партия','<p style="margin:0 0 8px">Ты управляешь обоими игроками. Рука меняется автоматически.<br>Жетоны · '+g.tokens+'　Легенды · '+g.legendCount+'　Основная колода · '+g.mainCount+'</p>'+grid+preferences()+'<div class="options">'+button('Новая партия','newRound()')+button('Каталог карт','encyclopedia()')+button('Продолжить','closePanel()','primary')+'</div>')
 }
 try{match=JSON.parse(localStorage.getItem(slot))}catch{}
 if(match)show();else beginQuick()

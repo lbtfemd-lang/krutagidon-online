@@ -54,8 +54,32 @@ const AudioFX=(()=>{
   sfxGain.gain.setTargetAtTime(volVal('sfx')*0.55,t,0.05)
   alertGain.gain.setTargetAtTime(volVal('alert')*0.62,t,0.05)
  }
+ // https://www.myinstants.com/en/instant/man-screaming-aaaah-32768/
+ let clip=null,voice=null,pending=false
+ function prepareHit(){
+  if(!clip&&ctx){
+   const data=Uint8Array.from(atob($('#damage-clip').textContent),c=>c.charCodeAt(0))
+   clip=ctx.decodeAudioData(data.buffer).catch(()=>null)
+  }
+  return clip
+ }
+ async function scream(){
+  if(!ctx||ctx.state!=='running'||voice||pending||isMuted()||!volVal('sfx')||!enabled('scream'))return
+  pending=true
+  const buffer=await prepareHit()
+  pending=false
+  if(isMuted()||!enabled('scream')||!volVal('sfx'))return
+  if(!buffer){play('hit');return}
+  const src=ctx.createBufferSource(),gain=ctx.createGain()
+  gain.gain.value=.78
+  src.buffer=buffer;src.connect(gain);gain.connect(sfxGain)
+  voice=src
+  src.onended=()=>{voice=null;gain.disconnect()}
+  src.start()
+ }
  function unlock(){
   const c=ensure();if(!c)return
+  prepareHit()
   if(c.state==='suspended')c.resume().catch(()=>{})
   applyLevels()
  }
@@ -111,7 +135,7 @@ const AudioFX=(()=>{
    ctx.resume().then(()=>{if(performance.now()<until)play(name)}).catch(()=>{})
   }
  }
- return {unlock,play,applyLevels,notify}
+ return {unlock,play,applyLevels,notify,scream}
 })()
 document.addEventListener('pointerdown',()=>AudioFX.unlock(),{passive:true})
 document.addEventListener('keydown',()=>AudioFX.unlock(),{passive:true})
@@ -211,6 +235,7 @@ function resumeTableAfterReading(){
  })
 }
 function closePanel(){
+ $('.local-replay')?.remove()
  editor=false;reading=null
  $('article').onscroll=null
  $('#shade').hidden=true;$('#shade').classList.remove('drawer-mode');hideDetail()
@@ -235,6 +260,7 @@ function collapseDecision(){
 function decisionStamp(d){return d?(d.batch||d.step||room?.rev||'')+'|'+d.to+'|'+(d.source||'')+'|'+d.title:''}
 function toast(msg){clearTimeout(notice);$('#toast').textContent=msg;notice=setTimeout(()=>$('#toast').textContent='',4000)}
 document.onkeydown=e=>{
+ if($('.local-replay')){if(e.key==='Escape')$('.local-replay').remove();return}
  if(document.querySelector('#eventReader[open]'))return
  if(e.key==='Escape'){
   if($('#zoom').onclick)hideDetail()
@@ -242,10 +268,12 @@ document.onkeydown=e=>{
   else if(!$('#shade').hidden)closePanel()
   else cancelAim()
  }
+ if(e.ctrlKey&&e.code==='Enter'&&!e.repeat&&ui.hidden&&$('#shade').hidden&&!$('#zoom').onclick&&g?.phase==='play'){e.preventDefault();endTurn()}
  if(e.code==='Space'&&!e.repeat&&ui.hidden&&$('#shade').hidden&&!$('#zoom').onclick&&!e.target.matches('input,textarea,select,button:focus-visible')){e.preventDefault();allSigns()}
 }
 const cardAt=el=>el.closest('img[data-id]')||el.closest('[data-card]')||el.closest('button')?.querySelector('img[data-id]')
 board.oncontextmenu=e=>{
+ if(targeting&&$('#shade').hidden){e.preventDefault();cancelAim();return}
  e.preventDefault();const el=cardAt(e.target),cid=el?.dataset?.id||el?.dataset?.card
  if($('#zoom').onclick)hideDetail()
  else if(e.target.dataset.trait){peek(null,e.target.src)}
@@ -267,11 +295,11 @@ let zoomDelay;board.onmouseover=e=>{
   const leftSide=r.left<innerWidth/2
   const posLeft=leftSide?(r.right-b.left)/scale+16:(r.left-b.left)/scale-zw-16
   Object.assign(z.style,{display:'block',height:zh+'px',top:Math.max(14,Math.min(board.clientHeight-zh-14,((r.top+r.bottom)/2-b.top)/scale-zh/2))+'px',left:Math.max(12,Math.min(board.clientWidth-zw-12,posLeft))+'px'})
- },360)
+ },Number(getPref('arena.delay','270')))
 }
 board.onmouseout=()=>{if(!$('#zoom').onclick){clearTimeout(zoomDelay);$('#zoom').style.display='none'}}
 
-function page(t,html){previousHealth=null;shownTurn=null;targeting=null;seenFx=null;hideReveal();hideDice();stopParticles();ui.hidden=false;ui.innerHTML='<header><div class="logo">Крутагидон</div><small>'+t+'　•　Альфа</small></header>'+html}
+function page(t,html){deathQueue=[];deathCard?.remove();deathCard=null;lastPower=null;lastLegend=null;lastMarket=[];previousHealth=null;shownTurn=null;targeting=null;seenFx=null;hideReveal();hideDice();stopParticles();ui.hidden=false;ui.innerHTML='<header><div class="logo">Крутагидон</div><small>'+t+'　•　Альфа</small></header>'+html}
 async function request(action,fields={}){
  const t0=performance.now()
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action,rev:room?.rev,...fields}),signal:AbortSignal.timeout(6000)})
@@ -395,14 +423,18 @@ function lobby(){
  const u=users[i]
  if(!u)return host?button(room.local?'<i>+</i>Добавить':'<i>+</i>Пригласить','invite()','seat empty'):'<div class="seat empty">Свободно</div>'
  let flag=offline.includes(i)?'Нет связи':!i?'Хост':u.ready?'Готов':'В лобби'
- return '<div class="seat box '+(i===who?'own':'')+'">'+av(u.avatar)+'<h3 class="word">'+esc(u.name)+'</h3><span class="'+(offline.includes(i)?'bad':u.ready?'ok':'')+'">'+flag+'</span><div>'+(i===who?button('Изменить имя','editName()'):host?button('Убрать','kick('+i+')'):'')+'</div></div>'
+ return '<div class="seat box '+(i===who?'own':'')+'">'+av(u.avatar)+'<h3 class="word">'+esc(u.name)+'</h3><span class="'+(offline.includes(i)?'bad':u.ready?'ok':'')+'">'+flag+'</span><div>'+(i===who?button('Изменить имя','editName()'):host?button('Убрать','kick('+i+')')+(i>1?button('←','shuffleSeats('+i+')','seat-move'):''):'')+'</div></div>'
  }).join('')
  const count=options.dlc?options.tokens||20:options.baseTokens||users.length*4
  const legends=options.dlc?30-(options.excluded?.length||0):options.legendCount||11-users.length
  const first=options.first===1?'случайный':users[Math.max(0,options.first-1)]?.name||'случайный'
- const controls='<div class="rule-summary"><b>'+rule+'</b><span>Первый ход · '+esc(first)+'　 Жетоны · '+(!options.dlc&&!options.baseTokens&&users.length<2?'4 на игрока':count)+'　 Легенды · '+(!options.dlc&&!options.legendCount&&users.length<2?'авто':legends)+'</span></div><div class="flex">'+button(host?'Настройки партии':'Условия партии','gameOptions()','setup-open')+(host&&!room.local?button('Сменить ссылку','rotate()'):'')+'</div>'
+ const controls='<div class="rule-summary"><b>'+rule+'</b><span>Первый ход · '+esc(first)+'　 Жетоны · '+(!options.dlc&&!options.baseTokens&&users.length<2?'4 на игрока':count)+'　 Легенды · '+(!options.dlc&&!options.legendCount&&users.length<2?'авто':legends)+'</span></div><div class="flex">'+(host&&users.length>2?button('Перемешать места','shuffleSeats(0)'):'')+button('Справочник','guide()')+button(host?'Настройки партии':'Условия партии','gameOptions()','setup-open')+(host&&!room.local?button('Сменить ссылку','rotate()'):'')+'</div>'
  let call=host?button('Начать партию →','start()','primary',!can):button(me.ready?'Отменить готовность':'Я готов','ready()',me.ready?'':'primary')
- page(room.local?'Локальный тест':'Radmin VPN','<div class="spread"><h1>За столом <em>'+users.length+' / 5</em></h1>'+(host?button(room.local?'Добавить игрока':'Скопировать приглашение','invite()','primary',room.local&&users.length>=5):button('Выйти из комнаты','leave()'))+'</div><p class="sub">'+(host&&room.local?'Выбери набор в настройках партии и нажми «Добавить игрока». В новой вкладке войди за стол и нажми «Я готов».':host?'Отправь приглашение друзьям из своей сети Radmin VPN. Им достаточно открыть ссылку в браузере.':'Нажми «Я готов», когда захочешь начать. Если хост изменит правила, подтверди готовность ещё раз.')+'</p><div class="lineup">'+seats+'</div><div class="box spread config">'+controls+'</div><div class="spread bottom"><div>'+text+'<small>'+(options.dlc?'Выберите банды по очереди. Победа по очкам · главный приз даёт скидку на легенды.':'Для первой партии рекомендуем базовый набор.')+'</small></div>'+call+'</div>')
+ page(room.local?'Локальный тест':'Radmin VPN','<div class="spread"><h1>За столом <em>'+users.length+' / 5</em></h1>'+(host?button(room.local?'Добавить игрока':'Скопировать приглашение','invite()','primary',room.local&&users.length>=5):button('Выйти из комнаты','leave()'))+'</div><p class="sub">'+(host&&room.local?'Выбери набор в настройках партии и нажми «Добавить игрока». В новой вкладке войди за стол и нажми «Я готов».':host?'Отправь приглашение друзьям из своей сети Radmin VPN. Им достаточно открыть ссылку в браузере.':'Нажми «Я готов», когда захочешь начать. Если хост изменит правила, подтверди готовность ещё раз.')+'</p><div class="lineup"><canvas class="lobby-ring" aria-hidden="true" width="1000" height="1000"></canvas>'+seats+'</div><div class="box spread config">'+controls+'</div><div class="spread bottom"><div>'+text+'<small>'+(options.dlc?'Выберите банды по очереди. Победа по очкам · главный приз даёт скидку на легенды.':'Для первой партии рекомендуем базовый набор.')+'</small></div>'+call+'</div>')
+ const circle=$('.lobby-ring').getContext('2d')
+ for(const k of ['#star-wheel','#seal'])circle.drawImage($(k),0,0,1000,1000)
+ const portrait=$('.lineup .own .avatar')
+ if(portrait){portrait.onclick=editName;portrait.title='Изменить имя и портрет'}
 }
 let optionDraft
 function gameOptions(reset=false){
@@ -423,7 +455,7 @@ function renderOptions(){
   (o.dlc?'<div class="legend-count">Легенды-сокровища <strong id="legend-count">'+(30-o.excluded.length)+' из 30</strong></div>':select('legend-count','Легенды вместе с Вумом',[[0,'По правилам · '+(n>1?11-n:'по числу игроков')],...range(12)],o.legendCount,'legendCount'))
  const list=o.dlc?'<details class="legend-options"><summary>Состав легенд · Замок всегда первый</summary><div>'+legendList.map(c=>'<label data-card="'+c+'"><input type="checkbox" '+disabled+' '+(o.excluded.includes(c)?'':'checked')+' onchange="toggleLegend('+c+',this)">'+esc(cardNames[c]||cardLabel(c))+'</label>').join('')+'</div></details>':''
  const note=o.dlc?'Обычно играют с 20 жетонами. Чем меньше запас, тем раньше может закончиться партия.':'По правилам в запасе 4 жетона на каждого игрока. Размер стопки легенд зависит от числа участников.'
- panel(edit?'Настройки партии':'Условия партии','<div class="setup-fields">'+fields+'</div><p class="setup-note">'+note+'</p>'+list+'<div class="options">'+(edit?button('По правилам','gameOptions(true)')+button('Отмена','closePanel()')+button('Применить','applyOptions()','primary'):button('Закрыть','closePanel()','primary'))+'</div>','game-options')
+ panel(edit?'Настройки партии':'Условия партии',(edit?'<div class="prefs-line">'+['Быстрая','Стандартная','Долгая'].map((name,i)=>button(name,'preset('+i+')')).join('')+'</div>':'')+'<div class="setup-fields">'+fields+'</div><p class="setup-note">'+note+'</p>'+list+'<div class="options">'+(edit?button('По правилам','gameOptions(true)')+button('Отмена','closePanel()')+button('Применить','applyOptions()','primary'):button('Закрыть','closePanel()','primary'))+'</div>','game-options')
 }
 function toggleLegend(c,input){
  const set=new Set(optionDraft.excluded)
@@ -613,19 +645,17 @@ function estimateDamage(item,t){
 function inspect(id,mode,index){
  if(mode===1&&g.turn===p.i&&g.choice&&!g.defense&&!g.decision)return send('discard',{index})
  let act=''
- if(mine()&&mode===2)act=button((p.power<price(id)?'Нужно ещё '+(price(id)-p.power)+' мощи':'Купить за '+price(id)),'buy('+id+')','primary',p.power<price(id))
+ if(mine()&&mode===2)act='<p class="basic">'+(db.cost[id]!==price(id)?'Стоимость '+db.cost[id]+' → '+price(id)+' · ':'')+(id===1632?'Сразу разыгрывается':id===1635?'Уничтожается при получении':p.onTop||g.market.includes(id)&&[p.trait,p.temp,...(p.extraTraits||[])].includes(58)&&price(id)<=4?'На верх колоды':'В сброс, если нет других эффектов')+'</p>'+button((p.power<price(id)?'Нужно ещё '+(price(id)-p.power)+' мощи':'Купить за '+price(id)),'buy('+id+')','primary',p.power<price(id))
  if(mine()&&mode===1){
  if(id===36005)act=button('+2 мощи','play('+index+')','primary')+g.people.filter(t=>t.i!==p.i).map(t=>button('Верх колоды · '+esc(t.name)+' ('+t.deckCount+' / сброс '+t.discard.length+')','play('+index+','+t.i+')','',!t.deckCount&&!t.discard.length)).join('')
  else if(db.targets.includes(id))act='Выбери цель '+targets('play',index,id===36006||id===1626,id===36102)
  else act=button('Сыграть','play('+index+')','primary')
  }
- panel(esc(cardLabel(id)),pic(id)+'<div class="options">'+act+'</div>'+(db.partial.includes(id)?'<p class="basic">Возможны отличия от печатных правил</p>':''))
+ panel(esc(cardLabel(id)),pic(id)+quickGuide(id)+'<div class="options">'+act+'</div>'+(db.partial.includes(id)?'<p class="basic">Возможны отличия от печатных правил</p>':''))
 }
 function targets(fn,k,self=false,near=false){return g.people.filter(t=>(self||t.i!==p.i)&&(!near||[1,g.people.length-1].includes(Math.abs(t.i-p.i)))).map(t=>button(esc(t.name),fn+'('+k+','+t.i+')','primary')).join('')}
 function play(index,target){AudioFX.play('click');send('play',{index,target})}
 function buy(id){AudioFX.play('click');send('buy',{id})}
-function endTurn(){if(canSummonHint()&&!confirm('Можно призвать магангстера. Завершить ход без призыва?'))return;if(!canSummonHint()&&(p.hand.some(x=>![36003,36000].includes(x)||x===36003&&p.skulls.includes(32))||[...g.market,g.legend,g.magic?36005:null,p.lice?1600:null,!p.bought?p.fam:null].some(c=>c&&price(c)<=p.power))&&!confirm('Остались карты или доступные покупки. Завершить ход?'))return;send('end')}
-
 // === Event Formatting (Feed & Journal Drawer) ===
 function formatEvent(l){
  const c=l.c,msg=l.msg||''
@@ -676,18 +706,28 @@ function saveJournal(){
  link.href=url;link.download='Крутагидон-'+g.startedAt+'.txt';link.click()
  setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
+function groupTurns(){
+ const list=$('.journal-list')
+ if(!list)return
+ let last
+ for(const row of list.children){
+  const turn=row.dataset.round
+  row.classList.toggle('round-start',turn!==last)
+  last=turn
+ }
+}
 function journalRows(entries){
  return entries.map(l=>{
   const {m,rowCls,glyph}=formatEvent(l)
-  return '<div class="j-row '+rowCls+'" '+(l.c?'data-card="'+l.c+'" onclick="inspect('+l.c+')"':'')+'><span class="j-ico">'+glyph+'</span><div class="j-msg">'+(l.round?'<small style="color:#c9b4df">Ход '+l.round+' · </small>':'')+esc(m)+'</div>'+(l.c?pic(l.c):l.token>=0?skull(l.token):'')+'</div>'
+  return '<div data-round="'+Number(l.round||0)+'" class="j-row '+rowCls+'" '+(l.c?'data-card="'+l.c+'" onclick="inspect('+l.c+')"':'')+'><span class="j-ico">'+glyph+'</span><div class="j-msg">'+(l.round?'<small style="color:#c9b4df">Ход '+l.round+' · </small>':'')+esc(m)+'</div>'+(l.c?pic(l.c):l.token>=0?skull(l.token):'')+'<button class="copy-line" title="Показать событие" onclick="event.stopPropagation();previewEvent(this)">▶</button><button class="copy-line" title="Копировать событие" onclick="event.stopPropagation();copyEvent(this)">⧉</button></div>'
  }).join('')
 }
 function journal(){
  const rows=journalRows(g.log)
- panel('Журнал событий',button('Скачать журнал (.txt)','saveJournal()')+'<p style="font-size:14px;color:#c9b4df;margin:0 0 8px">Последние 600 событий · новые сверху. Наведи на карту для увеличения.</p><div class="journal-list">'+rows+'</div>','drawer journal-drawer',jumpToNewest)
+ panel('Журнал событий',journalTools()+button('Скачать журнал (.txt)','saveJournal()')+'<p style="font-size:14px;color:#c9b4df;margin:0 0 8px">Последние 600 событий · новые сверху. Наведи на карту для увеличения.</p><div class="journal-list">'+rows+'</div>','drawer journal-drawer',jumpToNewest)
  if(!reading)return
  const drawer=$('article')
- reading.journal={entries:g.log,unread:0}
+ reading.journal={entries:g.log,unread:0};groupTurns()
  drawer.onscroll=()=>{
   if(drawer.scrollTop<=1&&reading?.journal?.unread){
    reading.journal.unread=0
@@ -704,7 +744,7 @@ function updateJournal(){
  const state=reading?.journal
  if(!state)return
  const list=$('.journal-list'),drawer=$('article')
- const old=state.entries,next=g.log
+ const old=state.entries,next=journalFilter()
  if(old===next)return
  // Newest first. A pending action can replace the first rows, and the
  // server trims the oldest rows at 600. Keep the shared DOM in place.
@@ -724,6 +764,7 @@ function updateJournal(){
  while(list.children.length>removed+shared)list.lastElementChild.remove()
  for(let n=0;n<removed;n++)list.firstElementChild.remove()
  if(added)list.insertAdjacentHTML('afterbegin',journalRows(next.slice(0,added)))
+ groupTurns()
  if(scroll>1&&anchor){
   drawer.scrollTop=scroll+anchor.offsetTop-offset
   state.unread+=Math.max(0,added-removed)
@@ -734,7 +775,26 @@ function updateJournal(){
 }
 
 // === Player Slide-in Drawer ===
-function field(i=p.i){
+function sortPile(){
+ const controls=$('.discard-controls')
+ if(!controls)return
+ const row=controls.nextElementSibling,q=controls.querySelector('input').value.trim().toLowerCase(),sort=controls.querySelector('select').selectedIndex
+ const list=[...row.children].map((el,i)=>{
+  const id=+(el.querySelector('img')?.dataset.id||el.dataset.id)
+  el.dataset.order??=i
+  const name=cardLabel(id)
+  el.hidden=!name.toLowerCase().includes(q)
+  return {el,id,name}
+ })
+ list.sort((a,b)=>sort===2?db.cost[b.id]-db.cost[a.id]:sort===1?a.name.localeCompare(b.name,'ru'):a.el.dataset.order-b.el.dataset.order)
+ row.append(...list.map(x=>x.el))
+}
+function sectionTab(index){
+ const sections=document.querySelectorAll('article .drawer-sec')
+ sections.forEach((s,j)=>s.hidden=index>=0&&j!==index)
+ document.querySelectorAll('.player-tabs button').forEach((b,j)=>b.classList.toggle('active',j===index+1))
+}
+function field(i=p.i,tab=-1){
  const x=g.people[i],own=x.i===p.i,status=room.offline.includes(x.i)?'Офлайн':g.prize===x.i?'👑 Главный приз':'В игре'
  const chips=[
   '<span class="chip">Смертей: <b>'+x.deaths+'</b></span>',
@@ -745,8 +805,8 @@ function field(i=p.i){
   '<span class="chip">Урон нанесён: <b>'+(x.stat?.dmgDealt||0)+'</b></span>',
   ...(g.dlc?['<span class="chip">Притон: <b>'+(x.hide?.length??'скрыт')+'</b></span>']:[])
  ].join('')
- const traits=(x.trait?property(x.trait):'')+(x.temp?property(x.temp):'')+
-  (own&&(x.trait===63||x.temp===63)&&mine()&&!x.bonus?'<div style="margin-top:8px">'+button('Потратить 4 жизни и взять карту','useTrait()','primary')+'</div>':'')
+ const traits=(x.trait?property(x.trait):'')+(x.temp?property(x.temp):'')+(x.extraTraits||[]).map(id=>property(id)).join('')+
+  (own&&(x.trait===63||x.temp===63||x.extraTraits?.includes(63))&&mine()&&!x.bonus?'<div style="margin-top:8px">'+button('Потратить 4 жизни и взять карту','useTrait()','primary')+'</div>':'')
  const tokenInfo=hasRlyeh(x)?'<p class="rlyeh-info">'+icon('kraken')+rlyehText+'</p>':''
  const ongoing=tokenInfo+(x.field.length?'<div class="row">'+list(x.field)+'</div>':'')||'<small>Нет постоянок</small>'
  const activateBtn=own&&x.field.includes(1638)&&mine()&&!x.activated?'<div style="margin-top:8px">'+button('Атаковать соседей · 6 урона','activate()','primary')+'</div>':''
@@ -760,8 +820,20 @@ function field(i=p.i){
   '<div class="drawer-sec"><h4>Постоянки ('+(x.field.length+Number(!!hasRlyeh(x)))+')</h4>'+ongoing+activateBtn+'</div>'+
   '<div class="drawer-sec"><h4>'+(g.dlc?'Банда и магангстеры ('+x.crew.length+')':'Фамильяр')+'</h4>'+famOrGang+'</div>'+
   '<div class="drawer-sec"><h4>Жетоны дохлых колдунов ('+x.skulls.length+')</h4>'+tokens+'</div>'+
-  '<div class="drawer-sec"><h4>Сброс ('+x.discard.length+')</h4><div class="row">'+(list(x.discard)||'<small>Пусто</small>')+'</div></div>'
- panel(own?'Мой колдун':esc(x.name),body,'drawer',()=>field(i))
+  '<div class="drawer-sec"><h4>Сброс ('+x.discard.length+')</h4>'+(x.discard.length?'<div class="discard-controls"><input type="search" placeholder="Поиск по названию" oninput="sortPile()"><select onchange="sortPile()"><option>По порядку</option><option>По названию</option><option>По стоимости</option></select></div>':'')+'<div class="row">'+(list(x.discard)||'<small>Пусто</small>')+'</div></div>'
+ const players=g.people.map(y=>button(esc(y.name),'field('+y.i+')',y.i===i?'active':'')).join('')
+ panel(own?'Мой колдун':esc(x.name),'<div class="player-links">'+players+'</div>'+body,'drawer',()=>{
+  const pos=$('article').scrollTop
+  const idx=[...document.querySelectorAll('.player-tabs button')].findIndex(b=>b.classList.contains('active'))
+  const q=$('.discard-controls input')?.value,sort=$('.discard-controls select')?.selectedIndex
+  field(i,idx-1)
+  if(q!=null&&$('.discard-controls')){$('.discard-controls input').value=q;$('.discard-controls select').selectedIndex=sort;sortPile()}
+  $('article').scrollTop=pos
+ })
+ const sections=[...document.querySelectorAll('article .drawer-sec')]
+ const tabs=button('Все','sectionTab(-1)')+sections.map((s,j)=>button(esc(s.querySelector('h4').textContent.split(' (')[0].replace('Банда и магангстеры','Банда').replace('Колдунское свойство','Свойство').replace('Жетоны дохлых колдунов','Жетоны')),'sectionTab('+j+')')).join('')
+ sections[0]?.insertAdjacentHTML('beforebegin','<div class="player-tabs">'+tabs+'</div>')
+ sectionTab(tab<sections.length?tab:-1)
 }
 function useTrait(){send('trait')}
 function secretCard(id){send('secret',{id})}
@@ -772,10 +844,15 @@ function gangCanStrike(c){
  if(c===1733&&p.crew.length<2)return false
  return true
 }
+function stockPic(id,stock){
+ const copies=stock.filter(c=>c===id).length
+ const badge=copies>1?'<span class="stock-count" aria-label="Количество карт · '+copies+'">×'+copies+'</span>':''
+ return '<span class="stock-card">'+pic(id)+badge+'</span>'
+}
 function gang(){
  if(!p.gang)return g.turn===p.i?promptAction():toast('Подожди своей очереди')
  const canSummon=g.summonInfo?canSummonHint():mine()&&![1700,1735].includes(p.gang)
- panel(esc(cardNames[p.gang])+' · притон',(g.people.some(t=>t.gang===1700)&&g.contracts!=null?'<div class="chips"><span class="chip">Контракты: '+g.contracts+'</span></div>':'')+(p.lice?button('Чумовая вошь · 4 мощи × '+p.lice,'inspect(1600,2)'):'')+'<div class="row">'+card(p.gang)+p.crew.map((c,i)=>c===1723?button(pic(c),'bear('+i+')','card',!mine()||p.used.includes(i)):c===1732?button(pic(c),'inspectSacrifice('+i+')','card',!mine()||!g.tokens):button(pic(c),'aim('+i+')','card',!mine()||p.used.includes(i)||!gangCanStrike(c))).join('')+'</div><p>'+esc(g.summonInfo?.text||'Притон')+'</p><p>'+(canSummon?'Выбери магангстера для призыва':'Притон')+'</p><div class="row">'+[...new Set(p.hide)].map(id=>button(pic(id),'summon('+id+')','card',!mine()||!canSummon||(p.gang===1719&&id!==1723))).join('')+'</div><p class="basic">Нажми на магангстера, чтобы использовать его способность. Пассивные эффекты срабатывают сами.</p>','',gang)
+ panel(esc(cardNames[p.gang])+' · притон',(g.people.some(t=>t.gang===1700)&&g.contracts!=null?'<div class="chips"><span class="chip">Контракты: '+g.contracts+'</span></div>':'')+(p.lice?button('Чумовая вошь · 4 мощи × '+p.lice,'inspect(1600,2)'):'')+'<div class="row">'+card(p.gang)+p.crew.map((c,i)=>c===1723?button(pic(c),'bear('+i+')','card',!mine()||p.used.includes(i)):c===1732?button(pic(c),'inspectSacrifice('+i+')','card',!mine()||!g.tokens):button(pic(c),'aim('+i+')','card',!mine()||p.used.includes(i)||!gangCanStrike(c))).join('')+'</div><p>'+esc(g.summonInfo?.text||'Притон')+'</p><p>'+(canSummon?'Выбери магангстера для призыва':'Притон')+'</p><div class="row">'+[...new Set(p.hide)].map(id=>button(stockPic(id,p.hide),'summon('+id+')','card',!mine()||!canSummon||(p.gang===1719&&id!==1723))).join('')+'</div><p class="basic">Нажми на магангстера, чтобы использовать его способность. Пассивные эффекты срабатывают сами.</p>','',gang)
 }
 function canSummonHint(){return !!(mine()&&g.summonInfo?.ready&&!p.hand.includes(1603))}
 function sacrifice(index){send('sacrifice',{index})}
@@ -827,7 +904,7 @@ function promptAction(force=false){
  if(g.defense?.to===p.i){
   let a=g.defense,options=[...p.hand.filter(c=>db.defs.includes(c)),...p.field.filter(c=>c===36126)]
   requestPanel('Защита от атаки',pic(a.c,'style="height:220px"')+'<p>Выбери защиту или пропусти атаку</p><div class="row">'+options.map(id=>button(pic(id),'defend('+id+')','card')).join('')+'</div><p>'+(p.skulls.includes(35)&&!p.secretUsed?button('Секретик','defend(35)'):'')+(a.c>=1701&&a.c<=1709&&g.contracts?button('Взять контракт','defend(1603)'):'')+button('Принять атаку','defend(0)')+'</p>','defense-box')
- }else if(!g.defense&&g.turn===p.i&&g.dlc&&!p.gang)requestPanel('Выбери банду · '+(g.people.filter(t=>t.gang).length+1)+' из '+g.people.length,'<p>Нажми на банду, чтобы посмотреть её правила и магангстеров.</p><div class="row">'+g.gangs.map(id=>button(pic(id),'readGang('+id+')','card')).join('')+'</div>','gangpick')
+ }else if(!g.defense&&g.turn===p.i&&g.dlc&&!p.gang)requestPanel('Выбери банду · '+(g.people.filter(t=>t.gang).length+1)+' из '+g.people.length,button('Выбрать случайную банду','randomBand()')+'<p>Нажми на банду, чтобы посмотреть её правила и магангстеров.</p><div class="row">'+g.gangs.map(id=>button(pic(id),'readGang('+id+')','card')).join('')+'</div>','gangpick')
 }
 function defend(id){send('defend',{id})}
 const gangNotes={
@@ -840,16 +917,16 @@ const gangNotes={
  1735:'Шальная магия призывает магангстеров по рангу, начиная с низшего.'
 }
 function readGang(id){
- const members=Object.keys(db.files).map(Number).filter(x=>x>id&&x<(Object.keys(gangNotes).map(Number).find(k=>k>id)||1741))
- panel(esc(cardNames[id]),'<div class="gang-book">'+pic(id)+'<div><p>'+esc(gangNotes[id])+'</p><div class="gang-roster">'+members.map(c=>pic(c)).join('')+'</div></div></div>'+'<div class="options">'+button('Назад','promptAction(true)')+button('Выбрать банду','pickGang('+id+')','primary')+'</div>','gang-preview')}
+ const stock=g.gangRosters[id],members=[...new Set(stock)]
+ panel(esc(cardNames[id]),'<div class="gang-book">'+pic(id)+'<div><p>'+esc(gangNotes[id])+'</p><div class="gang-roster">'+members.map(c=>stockPic(c,stock)).join('')+'</div></div></div>'+'<div class="options">'+button('Назад',g.turn===p.i?'promptAction(true)':'browseGangs()')+(g.turn===p.i&&g.gangs.includes(id)?button('Выбрать банду','pickGang('+id+')','primary'):'')+'</div>','gang-preview')}
 function pickGang(id){send('gang',{id})}
 function encyclopedia(){
- panel('Каталог карт','<div class="row"><input id="find" oninput="catalogList()" placeholder="Номер или группа карт"><select id="category" onchange="catalogList()"><option value="">Все наборы</option><option>Крутагидон</option><option>Братство конца</option></select></div><div class="row" id="catalog"></div>')
+ panel('Каталог карт','<div class="row"><input id="find" oninput="catalogList()" placeholder="Название, номер или группа"><select id="category" onchange="catalogList()"><option value="">Все наборы</option><option>Крутагидон</option><option>Братство конца</option></select></div><div class="row" id="catalog"></div>')
  catalogList()
 }
 function catalogList(){
  let q=$('#find').value.toLowerCase(),k=$('#category').value
- $('#catalog').innerHTML=Object.entries(db.files).filter(([id,path])=>path.toLowerCase().includes(q)&&path.startsWith(k)).map(([id])=>'<div>'+button(pic(id,'loading="lazy"'),'inspect('+id+')','card')+'<small>'+esc(cardNames[id]||('№ '+id))+'</small></div>').join('')||'Ничего не найдено'
+ $('#catalog').innerHTML=Object.entries(db.files).filter(([id,path])=>(path+' '+cardLabel(+id)).toLowerCase().includes(q)&&path.startsWith(k)).map(([id])=>'<div>'+button(pic(id,'loading="lazy"'),'inspect('+id+')','card')+'<small>'+esc(cardLabel(+id))+' · ×'+(db.copies?.[id]||1)+'</small></div>').join('')||'Ничего не найдено'
 }
 function controls(){
  let buttons=room.host?button(room.paused?'Возобновить':'Пауза','send(&quot;pause&quot;)')+button('Вернуться в лобби','rematch()')+(g.phase==='play'?button('Завершить досрочно','early()'):''):''
@@ -889,7 +966,7 @@ function settings(){
   button(mu?'Вкл. звук':'Выкл. звук','toggleMute()',mu?'':'active')+
   button('Тест звука','AudioFX.unlock();AudioFX.play(&quot;legend&quot;)')+
   '</div></div></div>'
- panel('Партия','<p style="margin:0 0 8px">Игра сохраняется на компьютере хоста после каждого действия.</p>'+grid+'<div class="options">'+controls()+button('Каталог карт','encyclopedia()')+button('К столу','closePanel()','primary')+'</div>')
+ panel('Партия','<p style="margin:0 0 8px">Игра сохраняется на компьютере хоста после каждого действия.</p>'+grid+preferences()+'<div class="prefs-line"><label>Задержка увеличения <input type="range" min="100" max="800" step="10" value="'+Number(getPref('arena.delay','270'))+'" oninput="setPref(&quot;arena.delay&quot;,this.value)"></label></div><div class="options">'+controls()+button('Каталог карт','encyclopedia()')+button('К столу','closePanel()','primary')+'</div>')
 }
 function rematch(){if(g.phase==='end'||confirm('Вернуться в лобби всей компанией? Текущая партия завершится.'))send('rematch')}
 function recover(index){send('recover',{index})}
@@ -928,8 +1005,8 @@ function formatDur(ms){
 }
 function resultsTabHtml(rows,titles){
  if(resTab==='overview'){
-  return '<table class="res-table"><thead><tr><th>Игрок</th><th>Титул</th><th>ПО</th><th>Легенды</th><th>Убийства</th><th>Смерти</th><th>Урон</th><th>Лечение</th><th>Покупки</th><th>Макс. удар</th><th>Защиты</th></tr></thead><tbody>'+
-   rows.map((r,i)=>'<tr><td><b>'+(i+1)+'.</b> '+esc(r.name)+'</td><td><span class="chip">'+esc(titles[i])+'</span></td><td class="'+(r.points>=0?'res-pos':'res-neg')+'">'+r.points+'</td><td>'+r.legends+'</td><td>'+r.kills+'</td><td>'+r.deaths+'</td><td>'+(r.stats?.dmgDealt??'—')+'</td><td>'+(r.stats?.healed??'—')+'</td><td>'+(r.stats?.bought??'—')+'</td><td>'+(r.stats?.maxHit??'—')+'</td><td>'+(r.stats?.defenses??'—')+'</td></tr>').join('')+'</tbody></table>'
+  return '<table class="res-table"><thead><tr><th>Игрок</th><th>Титул</th><th>ПО</th><th>Легенды</th><th>Убийства</th><th>Смерти</th><th>Нанесено</th><th>Получено</th><th>Сыграно</th><th>Лечение</th><th>Покупки</th><th>Макс. удар</th><th>Защиты</th></tr></thead><tbody>'+
+   rows.map((r,i)=>'<tr><td><b>'+(i+1)+'.</b> '+esc(r.name)+'</td><td><span class="chip">'+esc(titles[i])+'</span></td><td class="'+(r.points>=0?'res-pos':'res-neg')+'">'+r.points+'</td><td>'+r.legends+'</td><td>'+r.kills+'</td><td>'+r.deaths+'</td><td>'+(r.stats?.dmgDealt??'—')+'</td><td>'+(r.stats?.dmgTaken??'—')+'</td><td>'+(r.stats?.played??'—')+'</td><td>'+(r.stats?.healed??'—')+'</td><td>'+(r.stats?.bought??'—')+'</td><td>'+(r.stats?.maxHit??'—')+'</td><td>'+(r.stats?.defenses??'—')+'</td></tr>').join('')+'</tbody></table>'
  }
  if(resTab==='vp'){
   return '<table class="res-table"><thead><tr><th>Игрок</th><th>Карты</th><th>Легенды</th><th>Вялые палочки</th><th>Смерти (−3)</th><th>Штрафы жетонов</th><th>Итого ПО</th></tr></thead><tbody>'+
@@ -956,19 +1033,33 @@ function renderResults(){
   return '<div class="pod-col" style="--medal:'+medal+';--glow:'+glow+';padding-bottom:'+pad+'px">'+(i===0?'<div class="crown-top">👑</div>':'')+av(r.avatar)+'<h3>'+(i+1)+'. '+esc(r.name)+'</h3><div class="pts">'+r.points+' ПО</div>'+(r.gang?'<small>'+esc(cardNames[r.gang])+'</small>':'')+'<div class="title-pill">'+esc(titles[i])+'</div></div>'
  }).join('')
  const tabs='<div class="res-tabs">'+[['overview','Обзор и титулы'],['vp','Подсчёт ПО'],['decks','Итоговые колоды']].map(([k,t])=>button(t,'setResTab(&quot;'+k+'&quot;)',resTab===k?'active':'')).join('')+'</div>'
- const content='<div id="res-content">'+resultsTabHtml(rows,titles)+'</div>'
- const actions=button('Журнал партии','journal()')+(room.host?button('Сыграть ещё раз','rematch()','primary')+button('Новая комната','resetRoom()'):'<span class="chip">Ожидание решения хоста…</span>')
+ const best=rows.slice().sort((a,b)=>(b.stats?.bestTurn||0)-(a.stats?.bestTurn||0))[0]
+ const record=best?.stats?.bestTurn?'<div class="record-line">Больше всего урона за ход · '+esc(best.name)+' · '+best.stats.bestTurn+' урона за ход №'+best.stats.bestRound+'</div>':''
+ const content=winnerReason(rows)+record+'<div id="res-content">'+resultsTabHtml(rows,titles)+'</div>'
+ const actions=button('Журнал партии','journal()')+button('Сохранить итоги','saveResults()')+(room.host?button('Сыграть ещё раз','rematch()','primary')+button('Новая комната','resetRoom()'):'<span class="chip">Ожидание решения хоста…</span>')
  page('Результаты','<div class="results-wrap"><center><h1>Итоги партии</h1><div class="results-meta"><span class="chip">Ходов: <b>'+g.round+'</b></span><span class="chip">Длительность: <b>'+dur+'</b></span><span class="chip">Всего смертей: <b>'+totalDeaths+'</b></span><span class="chip">'+(g.dlc?'Братство конца':'Базовая игра')+'</span></div><div class="results-podium">'+podium+'</div>'+tabs+content+'<div class="res-actions">'+actions+'</div></center></div>')
+ if(animFactor())document.querySelectorAll('.pod-col .pts').forEach((el,i)=>{
+  const score=parseInt(el.textContent,10)
+  if(!Number.isFinite(score))return
+  const start=performance.now()+i*165*animFactor(),original=el.textContent
+  const tick=t=>{
+   if(!el.isConnected)return
+   const progress=Math.max(0,(t-start)/(860*animFactor()))
+   if(progress>=1||!animFactor()){el.textContent=original;return}
+   el.textContent=Math.round(score*(1-(1-progress)**3))+' ПО';requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+ })
 }
 
 // Independent of transient FX. A decision can keep its own panel underneath.
-let eventGame=null,eventSeq=0,eventQueue=[]
+let eventGame=null,eventSeq=0,eventQueue=[],eventCount=0
 const reader=document.createElement('dialog')
 reader.id='eventReader'
 document.body.append(reader)
 reader.oncancel=e=>{e.preventDefault();advanceEvent()}
 function advanceEvent(){
- eventQueue.shift()
+ eventQueue.shift();eventCount=eventQueue.length?eventCount+1:0
  if(reader.open)reader.close()
  readEvent()
 }
@@ -976,7 +1067,7 @@ function readEvent(){
  if(!eventQueue.length||reader.open||readingOpen())return
  const item=eventQueue[0]
  const title=item.k==='mayhem'?'Беспредел':'Групповая атака'
- reader.innerHTML='<header><strong>'+title+'</strong><span>Ход '+item.round+'</span></header>'+
+ reader.innerHTML='<header><strong>'+title+(eventCount+eventQueue.length>1?' · '+(eventCount+1)+' из '+(eventCount+eventQueue.length):'')+'</strong><span>Ход '+item.round+'</span></header>'+
  '<img alt="'+esc(cardLabel(item.c))+'" src="'+src(item.c)+'"><p></p>'+
  button(eventQueue.length>1?'Дальше · ещё '+(eventQueue.length-1):'Понятно','advanceEvent()','primary')
  reader.querySelector('p').textContent=item.detail||'Условия и результат доступны в журнале партии.'
@@ -985,7 +1076,7 @@ function readEvent(){
 }
 function syncEvents(game){
  if(!game||eventGame!==game.startedAt){
-  eventGame=game?.startedAt;eventSeq=game?.logSeq??game?.fxSeq??0;eventQueue=[]
+  eventGame=game?.startedAt;eventSeq=game?.logSeq??game?.fxSeq??0;eventQueue=[];eventCount=0
   if(reader.open)reader.close()
   return
  }
@@ -1019,6 +1110,7 @@ function finalTurnNotice(){
  AudioFX.notify('finalTurn')
 }
 function render(retainReading=false){
+ trackAbsence()
  actionNotice()
  finalTurnNotice()
  syncEvents(g)
@@ -1029,8 +1121,20 @@ function render(retainReading=false){
  else showTable(retainReading)
  if(!retainReading&&(room.offline.length||room.paused))showPause()
 }
+const awayAt=new Map()
+function trackAbsence(){
+ for(const x of room?.users||[]){
+  const i=room.users.indexOf(x)
+  if(!room.offline.includes(i))awayAt.delete(i)
+  else if(!awayAt.has(i))awayAt.set(i,Date.now())
+ }
+}
+setInterval(()=>document.querySelectorAll('[data-away]').forEach(el=>{
+ const sec=Math.floor((Date.now()-(awayAt.get(+el.dataset.away)||Date.now()))/1000)
+ el.textContent=Math.floor(sec/60)+' мин '+sec%60+' с'
+}),1000)
 function showPause(){
- panel('Пауза','<p>'+(room.paused?'Хост поставил партию на паузу.':'Ожидаем подключения · '+room.offline.map(i=>esc(room.users[i].name)).join(', '))+'</p><div class="options">'+controls()+'</div>','',false)
+ panel('Пауза','<p>'+(room.paused?'Хост поставил партию на паузу.':'Ожидаем подключения · '+room.offline.map(i=>esc(room.users[i].name)+' <span data-away="'+i+'"></span>').join(', '))+'</p><div class="options">'+controls()+button('Журнал','journal()')+button('Осмотреть стол','closePanel()')+'</div>','',false)
 }
 
 // === Icons ===
@@ -1100,10 +1204,18 @@ function seal(){
  const x=$('#seal').getContext('2d');x.translate(650,650)
  function line(a,b,c,d){x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()}
  x.strokeStyle='#c37dff8a';x.lineWidth=2;x.shadowColor='#aa52ff';x.shadowBlur=10
- for(const r of [326,331,405,411,480,489,557,560,606]){x.beginPath();x.arc(0,0,r,0,Math.PI*2);x.stroke()}
+ for(const r of [480,489,557,560,606]){x.beginPath();x.arc(0,0,r,0,Math.PI*2);x.stroke()}
  for(let i=0;i<240;i++){x.rotate(Math.PI/120);line(0,565,0,i%5?572:589)}
  for(let i=0;i<48;i++){x.rotate(Math.PI/24);x.font='36px Segoe UI Symbol';x.textAlign='center';x.fillStyle='#ddacffa8';x.fillText('ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛋᛏᛒᛖᛗᛚᛜᛞᛟ'[i%24],0,-510)}
- for(let i=0;i<12;i++){x.rotate(Math.PI/6);line(0,481,416,-240);line(0,406,202,350);line(0,406,-202,350);x.beginPath();x.arc(0,447,17,0,Math.PI*2);x.stroke()}
+ // The inner star rotates independently of the outer rune ring.
+ const inner=$('#star-wheel').getContext('2d')
+ inner.translate(650,650);inner.strokeStyle='#efbaffb5';inner.lineWidth=2;inner.shadowBlur=8;inner.shadowColor='#b164ff'
+ for(const r of [160,225,320,326,405,411]){inner.beginPath();inner.arc(0,0,r,0,Math.PI*2);inner.stroke()}
+ for(let i=0;i<8;i++){
+  inner.rotate(Math.PI/4);inner.beginPath();inner.moveTo(0,-468);inner.lineTo(-115,-203);inner.lineTo(115,-203);inner.closePath();inner.stroke()
+  inner.beginPath();inner.arc(0,-365,13,0,Math.PI*2);inner.stroke()
+ }
+ for(let i=0;i<12;i++){x.rotate(Math.PI/6);x.fillStyle='#ffdc96';x.beginPath();x.moveTo(0,593);x.lineTo(7,607);x.lineTo(0,621);x.lineTo(-7,607);x.fill()}
 }
 
 // === FX Coordinator (DOM-Tracked Card Motion, Projectiles, Shields, Dice, Reveals) ===
@@ -1181,7 +1293,11 @@ function flyCard(c,from,to,dur=340,h=150,toH=h){
  const img=document.createElement('img');img.src=src(c);img.className='fx-fly'
  const w=Math.round(h*0.705),scale=toH/h
  Object.assign(img.style,{width:w+'px',height:h+'px',left:(from.x-w/2)+'px',top:(from.y-h/2)+'px'})
- spawnFx(img,[{transform:'translate(0,0) scale(1)',opacity:.98},{transform:`translate(${to.x-from.x}px,${to.y-from.y}px) scale(${scale})`,opacity:.88}],dur)
+ const dx=to.x-from.x,dy=to.y-from.y,angle=dx<0?-7:7
+ const color=c>=1611&&c<=1640?'#ffbc55':db.targets.includes(c)?'#ff6568':'#ca89ff'
+ img.style.boxShadow='0 6px 24px '+color+'88'
+ spawnFx(img,[{transform:'none'},{transform:'translate('+dx*.46+'px,'+(dy*.46-42)+'px) rotate('+angle+'deg) scale(1.09)',offset:.23},{transform:'translate('+dx+'px,'+dy+'px) scale('+scale*.94+')',offset:.76},{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')'}],dur)
+ if(enabled('detail')&&animFactor())setTimeout(()=>{if(g?.phase==='play')burstRing(to,color,4)},dur*.8*animFactor())
 }
 function flyBacks(from,targets,n=1){
  if(!from)return
@@ -1237,9 +1353,13 @@ function burnCard(c,pt){
  burstRing(pt,'#ff6629',8)
 }
 function floatHp(i,delta){
- const el=$(`[data-player="${i}"] .avatar`)||$(`[data-player="${i}"]`);if(!el)return
+ const el=$(`[data-player="${i}"] .avatar`)||$(`[data-player="${i}"]`);if(!el||!animFactor())return
+ const strength=Math.min(1,Math.abs(delta)/8)
+ el.animate([{filter:'brightness(1)'},{filter:'brightness(1.6) drop-shadow(0 0 15px '+(delta<0?'#ff365a':'#4affbb')+')',scale:String(1.06+.13*strength)},{filter:'brightness(1)',scale:'1'}],{duration:(440+230*strength)*animFactor()})
  const r=el.getBoundingClientRect(),tip=document.createElement('span')
  tip.className='hpchange';tip.style.cssText='left:'+(r.left+r.width/2)+'px;top:'+(r.top+16)+'px;color:'+(delta>0?'#87ffd0':'#ff5f74')
+ tip.style.fontSize=(26+strength*22)+'px'
+ tip.style.top=Math.max(100,r.top+35)+'px'
  tip.textContent=(delta>0?'+':'')+delta+' ♥';document.body.append(tip);setTimeout(()=>tip.remove(),1280)
  if(delta<0){
   const wrap=$(`[data-player="${i}"]`)
@@ -1256,6 +1376,7 @@ function showDice(a,b,doubles){
  box.className=doubles?'is-double':''
  box.innerHTML=dieHtml(a)+dieHtml(b)+'<div class="dice-meta"><b>'+(a+b)+'</b><span>'+(doubles?'ДУБЛЬ!':(a+' + '+b))+'</span></div>'
  box.hidden=false
+ ;[...box.children].slice(0,2).forEach((el,i)=>el.animate([{translate:(i?65:-65)+'px -62px',rotate:(i?160:-160)+'deg'},{translate:'0 0',rotate:'0deg',offset:.55},{translate:'0 -16px',offset:.76},{translate:'0 0'}],{duration:590*animFactor()}))
  box.animate([{transform:'translateX(-50%) scale(.7) rotate(-4deg)',opacity:0},{transform:'translateX(-50%) scale(1.06) rotate(2deg)',opacity:1,offset:.35},{transform:'translateX(-50%) scale(1)',opacity:1}],{duration:Math.max(180,420*animFactor()),easing:'ease-out'})
  clearTimeout(diceTimer);diceTimer=setTimeout(hideDice,Math.round(2400*animFactor()))
 }
@@ -1271,6 +1392,29 @@ function showReveal(kind,c,title,sub=''){
 }
 function hideReveal(){const b=$('#reveal');if(b)b.hidden=true}
 
+let deathQueue=[],deathCard=null
+function nextDeath(){
+ if(deathCard||!deathQueue.length)return
+ const ev=deathQueue.shift()
+ if(g?.phase!=='play'||!animFactor()){deathQueue=[];return}
+ const victim=g.people[ev.to],by=g.people[ev.by]
+ if(!victim)return
+ const panel=document.createElement('div')
+ panel.className='death-card'
+ deathCard=panel
+ const token=ev.token==null?'':skull(ev.token)
+ panel.innerHTML='<div><b>'+esc(victim.name)+'</b><p>'+(by?'Убийца · '+esc(by.name):'Колдун погиб')+'</p><small>'+(ev.token===-1?'Закрытый секретик':ev.token!=null?'Жетон дохлого колдуна':'')+'</small><p class="revival"></p></div>'+token
+ $('#live').append(panel)
+ const f=animFactor()
+ panel.animate([{opacity:0,translate:'0 15px'},{opacity:1,translate:'0 0'}],{duration:240*f})
+ setTimeout(()=>{panel.querySelector('.revival').textContent='Воскрешение · ♥ '+ev.restore},800*f)
+ let timer
+ const finish=()=>{clearTimeout(timer);panel.remove();if(deathCard===panel){deathCard=null;nextDeath()}}
+ panel.onpointerenter=()=>clearTimeout(timer)
+ panel.onpointerleave=()=>timer=setTimeout(finish,850*f)
+ panel.onclick=finish
+ timer=setTimeout(finish,2500*f)
+}
 function processFx(game){
  if(!game?.fx)return
  if(seenFx===null){seenFx=game.fxSeq||0;return}
@@ -1298,6 +1442,7 @@ function processFx(game){
    if(!g||g.phase!=='play')return
    switch(ev.t){
     case 'play': {
+     dramaticPlay(ev)
      AudioFX.play('card')
      const fromR=ev.who===p.i?takePrevRect(snap,'hand',ev.c):null
      const from=ptOf(fromR)||(ev.who===p.i?(livePt('#hand')||ptOf(snap?.handZone)):playerPt(ev.who,snap))
@@ -1315,7 +1460,7 @@ function processFx(game){
      const from=ptOf(fromR)||playerPt(ev.who,snap)
      let to=null
      if(ev.dest==='played')to=livePt('#played')||ptOf(snap?.playedZone)
-     else if(ev.who===p.i)to=ev.dest==='deck'?(livePt('.stack.left .card')||ptOf(snap?.deck)):(livePt('#trash')||ptOf(snap?.trash))
+     else if(ev.who===p.i)to=ev.dest==='hand'?livePt('#hand'):ev.dest==='deck'?(livePt('.stack.left .card')||ptOf(snap?.deck)):(livePt('#trash')||ptOf(snap?.trash))
      if(!to)to=playerPt(ev.who,snap)
      flyCard(ev.c,from,to,360,fromR?Math.round(fromR.h):150,ev.dest==='played'?160:120)
      if(ev.from==='legend'){AudioFX.play('legend');burstRing(from,'#ffcb47',14);burstRing(to,'#ffcb47',10);showReveal('legend',ev.c,'ЛЕГЕНДА КУПЛЕНА!',g.people[ev.who]?.name||'')}
@@ -1361,8 +1506,11 @@ function processFx(game){
      break
     }
     case 'damage':
-     AudioFX.play('hit')
-     if(ev.n>0)floatHp(ev.to,-ev.n)
+     if(ev.n>0){
+      if(enabled('scream'))AudioFX.scream()
+      else AudioFX.play('hit')
+      floatHp(ev.to,-ev.n)
+     }
      break
     case 'heal':
      AudioFX.play('heal')
@@ -1370,6 +1518,11 @@ function processFx(game){
      break
     case 'death': {
      AudioFX.play('death')
+     const revive=fresh.slice(idx+1).find(x=>x.t==='revive'&&x.to===ev.to)
+     if(revive&&f){
+      deathQueue.push({...ev,restore:revive.hp});nextDeath()
+      $('[data-player="'+ev.to+'"] .avatar')?.animate([{filter:'grayscale(1)',scale:'.82'},{filter:'grayscale(1)',offset:.62},{filter:'brightness(2)'},{filter:'none',scale:'1'}],{duration:1250*f})
+     }
      const pt=playerPt(ev.to,snap),sk=document.createElement('div');sk.className='fx-skull';sk.textContent='💀'
      Object.assign(sk.style,{left:pt.x+'px',top:pt.y+'px'})
      spawnFx(sk,[{transform:'translate(-50%,-50%) scale(.4)',opacity:0},{transform:'translate(-50%,-50%) scale(1.3)',opacity:1,offset:.3},{transform:'translate(-50%,-65%) scale(1.1)',opacity:0}],850)
@@ -1440,12 +1593,12 @@ function drawAimArrow(tx,ty,hoveredPlayer=null){
  const ang=Math.atan2(ty-my,tx-mx),len=22
  const ax1=tx-len*Math.cos(ang-0.42),ay1=ty-len*Math.sin(ang-0.42)
  const ax2=tx-len*Math.cos(ang+0.42),ay2=ty-len*Math.sin(ang+0.42)
- const col=hoveredPlayer!=null?'#ffd066':'#ff5f6e'
+ const col=hoveredPlayer!=null?'#ff3656':'#ff5f6e'
  svg.innerHTML='<path d="M '+st.x+' '+st.y+' Q '+mx+' '+my+' '+tx+' '+ty+'" fill="none" stroke="'+col+'55" stroke-width="14" stroke-linecap="round"/><path d="M '+st.x+' '+st.y+' Q '+mx+' '+my+' '+tx+' '+ty+'" fill="none" stroke="'+col+'" stroke-width="5" stroke-dasharray="14 10" stroke-linecap="round"/><path d="M '+ax1+' '+ay1+' L '+tx+' '+ty+' L '+ax2+' '+ay2+'" fill="none" stroke="'+col+'" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
  if(hoveredPlayer!=null){
   const est=estimateDamage(targeting,g.people[hoveredPlayer])
   if(est){
-   badge.textContent=est.text
+   badge.textContent=(est.lethal?'☠ ':'')+est.text
    badge.className=(est.lethal?'lethal ':'')+(ty<125?'below':'')
    badge.style.left=tx+'px';badge.style.top=(ty<125?(ty+56):(ty-24))+'px'
    badge.hidden=false
@@ -1478,7 +1631,7 @@ addEventListener('resize',resizeTable)
 resizeTable();seal()
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('Для полноэкранного режима нажми F11')}}
 function assistance(){
- panel('Управление столом','<p>Наведи курсор на карту, чтобы прочитать её. Правая кнопка мыши открывает карту крупно.</p><p>Нажми карту в руке, чтобы сыграть. Для атаки выбери подсвеченный портрет или перетащи на него карту из руки. Нажми на свой портрет, чтобы увидеть свойства, постоянки и жетоны.</p><p>Пробел — сыграть обычные знаки. Esc — закрыть окно или отменить выбор цели.</p><p>Ход '+g.round+' · В основной колоде '+g.mainCount+' · Легенд '+g.legendCount+' · Жетонов '+g.tokens+'</p>'+button('К столу','closePanel()','primary'))
+ panel('Управление столом','<p>Наведи курсор на карту, чтобы прочитать её. Правая кнопка мыши открывает карту крупно.</p><p>Нажми карту в руке, чтобы сыграть. Для атаки выбери подсвеченный портрет или перетащи на него карту из руки. Нажми на свой портрет, чтобы увидеть свойства, постоянки и жетоны.</p><p>Перетащи карту на соседнюю для сортировки, в центр для розыгрыша или с барахолки в сброс для быстрой покупки. Пробел — сыграть обычные знаки. Ctrl+Enter — завершить ход. Esc — закрыть окно или отменить выбор цели.</p><p>Ход '+g.round+' · В основной колоде '+g.mainCount+' · Легенд '+g.legendCount+' · Жетонов '+g.tokens+'</p>'+button('К столу','closePanel()','primary'))
 }
 function peek(c,url){const z=$('#zoom');z.src=url||src(c);Object.assign(z.style,{display:'block',height:'min(760px,85%)',top:'50%',left:'50%',transform:'translate(-50%,-50%)',pointerEvents:'auto',cursor:'zoom-out'});z.onclick=hideDetail;readingStatus()}
 function hideDetail(){$('#zoom').removeAttribute('style');$('#zoom').onclick=null;resumeTableAfterReading()}
@@ -1523,13 +1676,13 @@ function quickCrew(i){
 function inspectSacrifice(i){panel('Пожертвовать магангстером?',pic(1732)+'<div class="options">'+button('Отмена','closePanel()')+button('Пожертвовать','sacrifice('+i+')','primary')+'</div>')}
 function tableCard(c,action,style='',buyable=false,cl=''){
  const val=price(c)
- return '<button class="card '+cl+(buyable&&mine()&&p.power>=val?' can':'')+'" style="'+style+'" aria-label="Карта '+c+(buyable?' за '+val+' мощи':'')+'" onclick="'+(action||'inspect('+c+')')+'">'+pic(c)+(buyable?'<span class="price">'+icon('bolt')+val+'</span>':'')+'</button>'
+ return '<button class="card '+cl+(buyable&&mine()&&p.power>=val?' can':'')+'" style="'+style+'" aria-label="Карта '+c+(buyable?' за '+val+' мощи':'')+'" onclick="'+(action||'inspect('+c+')')+'">'+pic(c)+(buyable?'<span class="price '+(val<db.cost[c]?'sale':val>db.cost[c]?'tax':'')+'">'+icon('bolt')+val+'</span>':'')+'</button>'
 }
 function shop(title,id,ids,size){
- return '<div class="shop '+id+'"><div class="label">'+title+'</div><div class="row" id="'+id+'">'+Array.from({length:size},(_,i)=>ids[i]?tableCard(ids[i],'inspect('+ids[i]+',2)','',true):'<div class="vacant">'+(id==='legend'&&!g.legendCount||id==='magic'?'Пусто':'В начале хода')+'</div>').join('')+'</div></div>'
+ return '<div class="shop '+id+'"><div class="label">'+title+'<small>· '+({market:g.mainCount,legend:g.legendCount,magic:g.magic})[id]+'</small></div><div class="row" id="'+id+'">'+Array.from({length:size},(_,i)=>ids[i]?tableCard(ids[i],'shopClick('+ids[i]+')','',true):'<div class="vacant">'+(id==='legend'&&!g.legendCount||id==='magic'?'Пусто':'В начале хода')+'</div>').join('')+'</div></div>'
 }
 function stats(x,self){
- const crew=!self&&g.dlc&&x.crew?.length?'<span class="stat crew-count" title="'+esc('Магангстеры · '+x.crew.map((c,i)=>cardLabel(c)+(x.used?.includes(i)?' ✓':'')).join(', '))+'" aria-label="Магангстеры · '+x.crew.length+'">'+icon('crew')+x.crew.length+'</span>':''
+ const crew=g.dlc&&x.crew?.length?'<span class="stat crew-count" title="'+esc('Магангстеры · '+x.crew.map((c,i)=>cardLabel(c)+(x.used?.includes(i)?' ✓':'')).join(', '))+'" aria-label="Магангстеры · '+x.crew.length+'">'+icon('crew')+x.crew.length+'</span>':''
  return '<div class="stats'+(crew&&[x.hp,x.handCount,x.skulls.length,x.crew.length].filter(v=>v>=10).length>2?' dense':'')+'">'+stat('heart',x.hp,'hp')+stat('cards',x.handCount)+stat('skull',x.skulls.length)+crew+'</div>'
 }
 const rlyehText='Р’льех · Уничтоженные карты владельца Ктулху попадают в сброс выбранного врага.'
@@ -1551,7 +1704,7 @@ function side(){
  let content='',action='',title='',extra=''
  if(g.dlc&&p.gang){
   const n=p.crew.length
-  title=icon('crew')+'Магангстеры · '+n
+  title=icon('crew')+' Магангстеры · '+(n-p.used.length)+'/'+n
   content=n?p.crew.map(crewButton).join(''):tableCard(p.gang,'gang()')
   action=button('Притон и призыв','gang()','sub')
   if(canSummonHint())action=button('Призвать из притона','gang()','btn-summon')
@@ -1584,7 +1737,7 @@ function instruction(){
   const wait=(d.waiting||[d.to]).map(i=>esc(g.people[i].name)).join(', ')
   return (d.kind==='defense'?'Выбирает защиту · ':d.kind==='sealed'?'Ждём ответ · ':'Принимает решение · ')+wait
  }
- if(g.drafting)return active?button('Выбери банду ›','promptAction(true)'):'Выбирает банду · '+esc(g.people[g.turn].name)
+ if(g.drafting)return active?button('Выбери банду ›','promptAction(true)'):button('Изучить банды · выбирает '+esc(g.people[g.turn].name),'browseGangs()')
  if(g.choice)return active?'Выбери карту в руке для сброса':'Игрок выбирает карту для сброса'
  if(!active){
   const last=g.log.find(x=>x.round===g.round&&x.who===g.turn&&['play','buy','summon'].includes(x.k))
@@ -1594,6 +1747,44 @@ function instruction(){
  if(targeting)return button('Выбери цель · '+esc(cardLabel(targeting.c))+'　×','cancelAim()')
  let n=p.hand.filter(c=>c===36001).length
  return n?button('Сыграть знаки　'+icon('bolt','amber')+' +'+n,'allSigns()'):canSummonHint()?button('Призвать магангстера ›','gang()'):p.hand.length?'Сыграй карту или купи новую':'Купи карту или заверши ход'
+}
+let lastPower=null,lastMarket=[],lastLegend=null
+function animateTable(active,fresh){
+ const own=active.i===p.i,f=animFactor(),power=$('.turnbox .power b')
+ surface.classList.toggle('my-move',own)
+ surface.classList.toggle('last-move',isLastTurn())
+ const changedLegend=lastLegend&&lastLegend!==g.legend
+ const prev=lastMarket
+ lastMarket=g.market.slice();lastLegend=g.legend
+ if(f&&changedLegend&&g.legend){
+  $('#legend .card')?.animate([{rotate:'-7deg',scale:'.75',filter:'brightness(2)'},{scale:'1.06',offset:.65},{scale:'1',rotate:'0deg',filter:'none'}],{duration:660*f})
+  burstRing(livePt('#legend .card'),'#ffcb47',14)
+  if(g.legendCount===1)toast('Осталась последняя легенда!')
+ }
+ if(f&&prev.length)$('#market').querySelectorAll('.card,.vacant').forEach((el,i)=>{
+  if(prev[i]!==g.market[i])el.animate([{opacity:0,translate:'0 -14px'},{opacity:1,translate:'0 0'}],{duration:330*f})
+ })
+ const change=lastPower===null||fresh?0:active.power-lastPower
+ lastPower=active.power
+ if(!f)return
+ if(change){
+  power.animate([{scale:'1'},{scale:'1.38',offset:.32},{scale:'.93',offset:.7},{scale:'1'}],{duration:380*f})
+  const note=document.createElement('span')
+  note.className='power-change';note.textContent=(change>0?'+':'')+change
+  note.style.color=change>0?'#ffce67':'#ff829c'
+  power.parentNode.append(note)
+  note.animate([{translate:'0 8px'},{translate:'0 -28px',opacity:0}],{duration:800*f}).onfinish=()=>note.remove()
+  const legend=g.legend
+  if(own&&legend&&active.power>=price(legend)&&active.power-change<price(legend))$('#legend .card')?.animate([{filter:'brightness(1)'},{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:700*f})
+ }
+ for(const x of g.people){
+  const before=previousHealth?.[x.i],bar=$('[data-player="'+x.i+'"] .meter div')
+  if(bar&&before!=null&&before!==x.hp)bar.animate([{width:Math.max(0,Math.min(100,before*4))+'%'},{width:bar.style.width}],{duration:540*f,easing:'ease-out'})
+ }
+ if(fresh){
+  const ring=$('#seal').getAnimations()[0]
+  if(ring){ring.updatePlaybackRate(3);setTimeout(()=>ring.updatePlaybackRate(1),680*f)}
+ }
 }
 function drawTable(){
  const active=g.people[g.turn],own=active.i===p.i
@@ -1625,16 +1816,18 @@ function drawTable(){
  if(!targeting)clearAimArrow()
  const pingHtml=!room.local&&pingMs!=null?'<span id="pingIndicator" class="ping '+(pingMs<80?'':pingMs<200?'mid':'slow')+'"><i></i>'+pingMs+' мс</span>':'<span id="pingIndicator"></span>'
  const devBtn=room.dev&&room.host&&g.phase==='play'?tool('dev','Режим разработчика (--local)','devPanel()','devBtn','dev-btn'):''
- $('#live').innerHTML='<header><div class="brand"><h1>Крутагидон</h1><small>'+(g.dlc?'Братство конца':'Базовая игра')+'</small></div><div class="flex">'+playerOrder.map(x=>person(x)).join('')+'</div><div class="tools"><div class="flex">'+pingHtml+devBtn+tool(isMuted()?'mute':'sound',isMuted()?'Включить звук':'Выключить звук','toggleMute()','soundBtn',isMuted()?'muted':'')+tool('log','Партия','settings()','finish')+tool('full','На весь экран','fullscreen()')+tool('help','Управление','assistance()')+'</div><div class="meta-line"><span>Ход '+g.round+' · Жетоны '+g.tokens+(g.initialTokens?'/'+g.initialTokens:'')+(g.dlc&&g.people.some(t=>t.gang===1700)&&g.contracts!=null?' · Контракты '+g.contracts:'')+'</span></div></div></header>'+
+ $('#live').innerHTML='<header><div class="brand"><h1>Крутагидон</h1><small>'+(g.dlc?'Братство конца':'Базовая игра')+'</small></div><div class="flex">'+playerOrder.map(x=>person(x)).join('')+'</div><div class="tools"><div class="flex">'+pingHtml+devBtn+tool(isMuted()?'mute':'sound',isMuted()?'Включить звук':'Выключить звук','toggleMute()','soundBtn',isMuted()?'muted':'')+tool('log','Партия','settings()','finish')+tool('full','На весь экран','fullscreen()')+tool('help','Правила и карты','guide()')+'</div><div class="meta-line"><span>Ход '+g.round+' · Жетоны '+g.tokens+(g.initialTokens?'/'+g.initialTokens:'')+(g.dlc&&g.people.some(t=>t.gang===1700)&&g.contracts!=null?' · Контракты '+g.contracts:'')+'</span></div></div></header>'+
  '<div id="shops">'+shop(icon('crown')+'Легенда','legend',[g.legend],1)+shop('Барахолка','market',g.market,5)+shop('Шальная магия','magic',[g.magic?36005:null],1)+'</div>'+
  '<div id="mid"><div class="feed"><h3>'+icon('log')+'Ход партии<button onclick="journal()">Все события ›</button></h3>'+g.log.slice(0,4).reverse().map(eventLine).join('')+'</div>'+
- '<div class="center"><div id="played" class="row played">'+face.map((c,i)=>tableCard(c,'','--r:'+Math.max(-3,Math.min(3,(i-(face.length-1)/2)*2))+'deg;margin-inline:'+Math.min(7,(915/face.length-123)/2)+'px')).join('')+'</div>'+(face.length?'':announcement)+caption+'</div>'+
- '<div class="turnbox"><h2>'+panelTitle+'</h2><div class="power flex">'+icon('bolt')+'Мощь <b>'+active.power+'</b></div><button id="end" class="btn" onclick="'+(respond?'promptAction(true)':'endTurn()')+'" '+(move||respond?'':'disabled')+'>'+(respond?answerLabel:move?'Завершить ход '+icon('arrow'):own?'Ждём решения':'Чужой ход')+'</button></div></div>'+
+ '<div class="center"><div id="played" class="row played">'+face.map((c,i)=>tableCard(c,'','--r:'+Math.max(-3,Math.min(3,(i-(face.length-1)/2)*2))+'deg;margin-inline:'+Math.min(7,(845/face.length-142)/2)+'px')).join('')+'</div>'+(face.length?'':announcement)+caption+'</div>'+
+ '<div class="turnbox"><h2>'+panelTitle+'</h2><div class="power flex">'+icon('bolt')+'Мощь <b>'+active.power+'</b></div><button id="end" class="btn" onclick="'+(respond?'promptAction(true)':'endTurn()')+'" '+(move||respond?'':'disabled')+'>'+(respond?answerLabel:move?'Завершить ход '+icon('arrow'):own?'Ждём решения':'Чужой ход')+'</button><small>Ход '+g.round+'　 ·　 Жетоны '+g.tokens+' / '+g.initialTokens+'</small></div></div>'+
  '<div id="lower">'+person(p,true)+'<div class="stack left"><button class="card" onclick="field()"><img src="Карты/Рубашки/Общая.png"></button>Колода · '+p.deckCount+'</div><div class="stack right"><button id="trash" class="card" onclick="showPile()">'+(p.discard.length?pic(p.discard.at(-1)):'↺')+'</button>Сброс · '+p.discard.length+'</div>'+
- '<div id="hand">'+p.hand.map((c,i)=>{const a=(i-(p.hand.length-1)/2)*Math.min(1,4/Math.max(1,p.hand.length-1));return tableCard(c,'cardInHand('+i+')','--y:'+a*a*3+'px;--r:'+a*3.1+'deg;--m:'+Math.min(-3,493/p.hand.length-87)+'px',false,targeting?.action==='play'&&targeting.k===i?'selected':'')}).join('')+'</div>'+
+ '<div id="hand">'+orderedHand().map(({c,k},i)=>{const a=(i-(p.hand.length-1)/2)*Math.min(1,4/Math.max(1,p.hand.length-1));return tableCard(c,'cardInHand('+k+')','--y:'+a*a*1.6+'px;--r:'+a*2.15+'deg;--m:'+Math.min(-3,422/p.hand.length-81)+'px',false,targeting?.action==='play'&&targeting.k===k?'selected':'')}).join('')+'</div>'+
  side()+turnRibbon(active)+'</div>'
- for(const el of surface.querySelectorAll('#hand .card'))el.draggable=true
+ for(const el of surface.querySelectorAll('#hand .card,#shops .card'))el.draggable=enabled('drag')
+ if(move&&!endHints().length)$('#end').classList.add('done')
  if(fresh){
+  turnIntro(active)
   if(animFactor()>0)$('#turn')?.animate([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],{duration:280})
   if(!readingOpen()){hideDetail();clearTimeout(zoomDelay)}
   if(animFactor()>0){
@@ -1642,6 +1835,7 @@ function drawTable(){
    $('.current .avatar')?.animate([{filter:'brightness(1)'},{filter:'brightness(1.65)'},{filter:'brightness(1)'}],{duration:Math.round(740*animFactor())})
   }
  }
+ animateTable(active,fresh)
  previousHealth=g.people.map(x=>x.hp)
 }
 function showTable(retainReading=false){
@@ -1653,26 +1847,237 @@ function showTable(retainReading=false){
  if(!retainReading&&!room.paused&&!room.offline.length)promptAction()
 }
 
-// Drag-and-drop attack from hand onto portrait.
-let dragging=null
+// Visual sorting keeps the server's hand indices intact, including duplicates.
+let dragging=null,handOrder=[],handStamp=''
 const surface=$('#arena')
+function orderedHand(){
+ const stamp=[g.startedAt,p.i,g.round].join('/')
+ if(stamp!==handStamp){handStamp=stamp;handOrder=[]}
+ const rest=p.hand.map((c,k)=>({c,k})),items=[]
+ for(const id of handOrder){
+  const pos=rest.findIndex(x=>x.c===id)
+  if(pos>=0)items.push(...rest.splice(pos,1))
+ }
+ items.push(...rest);handOrder=items.map(x=>x.c)
+ return items
+}
 surface.addEventListener('dragstart',e=>{
- const origin=e.target.closest('#hand .card')
- if(!origin||!mine()||targeting||p.hand.includes(1603)){e.preventDefault();return}
- const k=[...$('#hand').children].indexOf(origin),c=p.hand[k]
- if(!db.targets.includes(c)&&c!==36005){e.preventDefault();return}
- dragging={k,c,game:g};hideDetail();clearTimeout(zoomDelay)
+ const origin=e.target.closest('#hand .card,#shops .card')
+ if(!origin||!mine()||targeting||p.hand.includes(1603)||!enabled('drag')){e.preventDefault();return}
+ const c=+origin.querySelector('img').dataset.id,shop=!!origin.closest('#shops')
+ if(shop&&p.power<price(c)){e.preventDefault();return}
+ const pos=[...$('#hand').children].indexOf(origin),k=shop?-1:orderedHand()[pos].k
+ dragging={pos,k,c,shop,game:g};hideDetail();clearTimeout(zoomDelay)
  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(c))
- for(const el of surface.querySelectorAll('[data-player]'))if(canTarget(g.people[+el.dataset.player],dragging))el.classList.add('drop')
+ if(shop)$('#trash').classList.add('dropzone')
+ else{
+  if(!db.targets.includes(c)||c===36005)$('#played').classList.add('dropzone')
+  if(db.targets.includes(c)||c===36005)for(const el of surface.querySelectorAll('[data-player]'))if(canTarget(g.people[+el.dataset.player],dragging))el.classList.add('drop')
+ }
 })
-function stopDrag(){dragging=null;surface.querySelectorAll('.drop').forEach(el=>el.classList.remove('drop'))}
-surface.addEventListener('dragover',e=>{if(dragging&&e.target.closest('.drop'))e.preventDefault()})
+function stopDrag(){dragging=null;surface.querySelectorAll('.drop,.dropzone,.reorder').forEach(el=>el.classList.remove('drop','dropzone','reorder'))}
+surface.addEventListener('dragover',e=>{
+ if(!dragging)return
+ const dest=e.target.closest('.drop,.dropzone,#hand .card')
+ surface.querySelector('.reorder')?.classList.remove('reorder')
+ if(!dest)return
+ if(dest.closest('#hand')){if(dragging.shop)return;dest.classList.add('reorder')}
+ e.preventDefault()
+})
 surface.addEventListener('drop',e=>{
  e.preventDefault()
- const el=e.target.closest('.drop'),item=dragging;stopDrag()
- if(el&&item?.game===g&&mine()&&p.hand[item.k]===item.c)play(item.k,+el.dataset.player)
+ const el=e.target.closest('.drop,.dropzone,#hand .card'),item=dragging;stopDrag()
+ if(!el||item?.game!==g||!mine())return
+ if(item.shop){if(el.id==='trash'&&p.power>=price(item.c))buy(item.c);return}
+ if(p.hand[item.k]!==item.c)return
+ if(el.closest('#hand')){
+  const to=[...$('#hand').children].indexOf(el)
+  handOrder.splice(to,0,...handOrder.splice(item.pos,1));drawTable()
+ }else if(el.id==='played')play(item.k)
+ else if(el.dataset.player!=null&&canTarget(g.people[+el.dataset.player],item))play(item.k,+el.dataset.player)
 })
 document.addEventListener('dragend',stopDrag)
+
+// Decorative layer uses table coordinates and never intercepts input.
+function etchArena(){
+ const c=$('#etch').getContext('2d')
+ c.scale(1.2,1040/900)
+ let seed=99;function rand(){return (seed=seed*16807%2147483647)/2147483647}
+for(let i=0;i<125000;i++){c.fillStyle=i%2?'#ffdeec0b':'#05020b14';c.fillRect(rand()*1600,rand()*900,1,1)}
+for(let i=0;i<550;i++){c.fillStyle=i%3?'#fbafef68':'#ffb869cc';c.fillRect(rand()*1600,rand()*890,rand()*2.6,rand()*2.6)}
+}
+function drawShards(){
+ const source=$('#shards-left'),c=source.getContext('2d')
+ function poly(fill,...xy){c.beginPath();for(let i=0;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1]);c.closePath();c.fillStyle=fill;c.fill()}
+ // Wide bases continue beyond the clipped edge. All coordinates share one rock face.
+ c.shadowColor='#9d3cff';c.shadowBlur=22
+ function crystal(x,y,tipX,tipY,width,shade){
+  c.save();c.translate(x,y)
+  c.rotate(Math.atan2(tipX-x,y-tipY))
+  c.scale(width,Math.hypot(tipX-x,tipY-y)/134)
+  c.shadowBlur=22
+  poly('#562197',-16,0,-23,-72,0,-134,24,-74,17,0)
+  c.shadowBlur=0
+  poly('#c891ff',0,-134,-23,-72,-5,-60)
+  poly('#9043eb',0,-134,-5,-60,24,-74)
+  poly('#50209e',-5,-60,24,-74,17,0,-6,0)
+  poly('#ac56eb',-23,-72,-5,-60,-6,0,-16,0)
+  poly('#f8cfff',0,-134,-5,-60,-8,-65)
+  const tint=c.createLinearGradient(0,-134,0,0)
+  tint.addColorStop(0,'#24094c00');tint.addColorStop(1,shade)
+  poly(tint,-16,0,-23,-72,0,-134,24,-74,17,0)
+  c.restore()
+ }
+ // Match the two clusters on the market and panel rows.
+ crystal(-27,238,95,32,1.52,'#24064f70')
+ crystal(-18,276,138,173,.89,'#24064f80')
+ crystal(-12,309,57,238,.53,'#24064f75')
+ crystal(-13,591,48,489,.72,'#24064f70')
+ crystal(-9,614,54,570,.44,'#24064f80')
+ $('#shards-right').getContext('2d').drawImage(source,0,0)
+}
+drawShards()
+
+etchArena()
+const enabled=k=>getPref('arena.'+k,'on')!=='off'
+function arenaOption(k,t){
+ return '<label><input type="checkbox" '+(enabled(k)?'checked':'')+' onchange="setPref(&quot;arena.'+k+'&quot;,this.checked?&quot;on&quot;:&quot;off&quot;);syncQuality()"> '+t+'</label>'
+}
+function syncQuality(){
+ for(const el of document.querySelectorAll('#hand .card,#shops .card'))el.draggable=enabled('drag')
+ document.body.classList.toggle('low-detail',!enabled('detail'))}
+syncQuality()
+function preferences(){
+ return '<div class="prefs-line">'+[['scream','Крик при уроне'],['buy','Подтверждать покупку'],['drag','Перетаскивание'],['detail','Детали арены'],['motion','Переход хода']].map(x=>arenaOption(...x)).join('')+'</div><label>Напомнить перед завершением хода</label><div class="prefs-line">'+[['cards','Карты'],['money','Покупки'],['abilities','Способности']].map(x=>arenaOption(...x)).join('')+'</div>'
+}
+surface.addEventListener('pointermove',ev=>{
+ const el=ev.target.closest('#hand .card')
+ if(!el||dragging||!animFactor())return
+ const b=el.getBoundingClientRect()
+ el.style.setProperty('--tilt',((ev.clientX-b.left)/b.width-.5)*9+'deg')
+})
+surface.addEventListener('pointerover',ev=>{
+ const card=ev.target.closest('#shops .card')
+ if(!card||card.contains(ev.relatedTarget)||!mine())return
+ const id=Number(card.querySelector('img')?.dataset.id)
+ if(!id)return
+ const balance=p.power-price(id)
+ const hint=document.createElement('span')
+ hint.className='balance';hint.textContent=balance>=0?'Останется '+balance+' ⚡':'Не хватает '+(-balance)+' ⚡'
+ card.append(hint)
+ card.addEventListener('pointerleave',()=>hint.remove(),{once:true})
+})
+function shopClick(id){
+ if(mine()&&p.power<price(id)&&animFactor())$('#shops img[data-id="'+id+'"]')?.parentElement.querySelector('.price')?.animate([{translate:'0'},{translate:'-6px',color:'#ff536a'},{translate:'6px'},{translate:'0'}],{duration:240*animFactor()})
+ if(mine()&&!targeting&&!p.hand.includes(1603)&&p.power>=price(id)&&!enabled('buy'))buy(id)
+ else inspect(id,2)
+}
+function endHints(){
+ const out=[],hint=(zone,text)=>out.push([zone,text])
+ const left=p.hand.filter(x=>![36003,36000].includes(x)||x===36003&&p.skulls.includes(32)).length
+ if(enabled('cards')&&left)hint('#hand','Карты на руке с эффектом · '+left)
+ const buys=[...g.market,g.legend,g.magic?36005:null,p.lice?1600:null,!p.bought?p.fam:null].filter(c=>c&&price(c)<=p.power)
+ if(enabled('money')&&buys.length)hint([p.fam,1600].includes(buys[0])?'#band':'#shops','Есть доступные покупки · мощь '+p.power)
+ if(enabled('abilities')){
+  if(canSummonHint())hint('#band','Можно призвать магангстера')
+  if(p.crew.some((x,i)=>!p.used.includes(i)&&(gangCanStrike(x)||x===1723||x===1732&&g.tokens)))hint('#band','Есть готовые магангстеры')
+  if(p.usableSecrets?.length)hint('#self','Можно раскрыть секретик')
+  if(!p.bonus&&p.hp>=4&&[p.trait,p.temp,...(p.extraTraits||[])].includes(63))hint('#self','Можно потратить 4 жизни и взять карту')
+  if(p.field.includes(1638)&&!p.activated)hint('#self','Доступна атака постоянки')
+ }
+ return out
+}
+function highlightZone(id){
+ closePanel()
+ const el=$(id);if(!el)return
+ el.classList.add('pulse');setTimeout(()=>el.classList.remove('pulse'),1700)
+}
+function endTurn(){
+ if(!mine()||targeting||p.hand.includes(1603))return
+ const hints=endHints()
+ if(!hints.length)return send('end')
+ panel('Завершить ход?','<div class="warnings">'+hints.map(([zone,t])=>button(t+' ›','highlightZone(&quot;'+zone+'&quot;)')).join('')+'</div><div class="options">'+button('Продолжить ход','closePanel()','primary')+button('Завершить ход','send(&quot;end&quot;)')+'</div>','',false)
+}
+function preset(size){
+ const o=optionDraft,n=Math.max(2,room.users.length)
+ o.excluded=[];o.tokens=[15,20,25][size];o.baseTokens=[3*n,0,Math.min(20,5*n)][size];o.legendCount=[Math.max(3,9-n),0,13-n][size]
+ renderOptions()
+}
+function journalFilter(){
+ const q=$('#searchLog')?.value.toLowerCase().trim()||'',cat=$('#eventKind')?.value||'',who=$('#eventWho')?.value||''
+ return g.log.filter(l=>(!q||(formatEvent(l).m+' '+(l.c?cardLabel(l.c):'')).toLowerCase().includes(q))&&(!cat||cat.split(',').includes(l.k))&&(!who||[l.who,l.by,l.from,l.to].includes(+who)||l.msg?.includes(g.people[+who]?.name)))
+}
+function filterJournal(){
+ const list=$('.journal-list');if(!list)return
+ const entries=journalFilter();list.innerHTML=journalRows(entries);groupTurns()
+ if(reading?.journal){reading.journal.entries=entries;jumpToNewest()}
+}
+function journalTools(){
+ return '<div class="j-tools"><input id="searchLog" placeholder="Карта или событие" oninput="filterJournal()"><select id="eventKind" onchange="filterJournal()"><option value="">Все события</option><option value="dmg,death,defend,reflect,redirect">Бой</option><option value="buy">Покупки</option><option value="mayhem,group,resolved">Беспределы и легенды</option><option value="heal">Лечение</option></select><select id="eventWho" onchange="filterJournal()"><option value="">Все игроки</option>'+g.people.map(x=>'<option value="'+x.i+'">'+esc(x.name)+'</option>').join('')+'</select></div>'
+}
+function copyEvent(el){
+ const area=document.createElement('textarea')
+ area.value=el.parentNode.querySelector('.j-msg').innerText
+ document.body.append(area);area.select()
+ const ok=document.execCommand('copy');area.remove();toast(ok?'Событие скопировано':'Копирование недоступно')
+}
+function guide(){
+ panel('Правила и карты','<div class="options"><a target="_blank" rel="noopener" href="https://hobbygames.ru/download/rules/ESW_DeckBuilding_rulebook.pdf">Крутагидон · PDF</a><a target="_blank" rel="noopener" href="https://hobbygames.ru/download/rules/bratstvo-konca-pravila.pdf">Братство конца · PDF</a></div><p>База, стр. 13–14 · Владение картами, Шальная магия, беспределы. Стр. 17–18 · Уточнения по картам и жетонам.</p><p>Братство конца, стр. 6–9 · Банды, магангстеры и легенды. Стр. 10–14 · Уточнения и взаимодействия.</p><div class="options">'+button('Каталог карт','encyclopedia()','primary')+(g?button('Управление','assistance()'):'')+'</div>')
+}
+function saveResults(){
+ const file=new Blob([JSON.stringify({turns:g.round,players:g.results,events:g.log},null,2)],{type:'application/json'})
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='Крутагидон-'+g.startedAt+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+function turnIntro(active){
+ if(!enabled('motion')||!animFactor()||readingOpen()||room.paused||room.offline.length||g.decision)return
+ const node=document.createElement('div')
+ node.className='turn-intro';node.innerHTML=av(active.avatar)+'<div>'+esc(active.i===p.i?'Твой ход':active.name)+'<small>Ход '+g.round+'</small></div>'
+ $('#live').append(node)
+ node.animate([{opacity:0,transform:'translate(-50%,-40%) scale(.8)'},{opacity:1,offset:.21},{opacity:1,offset:.72},{opacity:0,transform:'translate(-50%,-60%) scale(1.04)'}],{duration:1150*animFactor(),easing:'ease-out'}).onfinish=()=>node.remove()
+}
+
+function previewEvent(el){
+ const row=el.closest('.j-row'),image=row.querySelector('img[data-id]')
+ const node=document.createElement('div')
+ node.className='local-replay'
+ node.innerHTML='<section><small>ПОВТОР СОБЫТИЯ</small>'+(image?pic(+image.dataset.id):'')+'<p>'+esc(row.querySelector('.j-msg').innerText)+'</p>'+button('К журналу','this.closest(&quot;.local-replay&quot;).remove()')+'</section>'
+ node.onclick=e=>{if(e.target===node)node.remove()}
+ board.append(node)
+ if(animFactor())node.querySelector('section').animate([{opacity:0,transform:'scale(.7) rotate(-6deg)'},{opacity:1,transform:'none'}],{duration:420*animFactor(),easing:'ease-out'})
+}
+function quickGuide(id){
+ const tips={36114:'Нет карты за 5 или больше — нет сброса и штрафного урона. База, стр. 17.',36151:rlyehText+' База, стр. 17.',36005:'Обычная карта после розыгрыша идёт в сброс владельца. Постоянка остаётся у сыгравшего. База, стр. 13.',1611:'Бесплатная легенда берётся снизу. Скидки не действуют. Братство конца, стр. 9 и 13.',1629:'Новая цель может защититься от воссозданной атаки. Братство конца, стр. 14.',1639:'Атака магангстера не позволяет забрать его или уничтожить щит. Братство конца, стр. 14.',1628:'Сначала завершается атака, затем разыгрывается ответный удар. Братство конца, стр. 14.'}
+ const text=tips[id]||gangNotes[id]
+ return text?'<p class="basic">'+esc(text)+'</p>':''
+}
+function browseGangs(){
+ if(!g.drafting)return closePanel()
+ panel('Банды · выбирает '+esc(g.people[g.turn].name),'<div class="row">'+g.gangs.map(id=>button(pic(id),'readGang('+id+')','card')).join('')+'</div>','gangpick',browseGangs)
+}
+function shuffleSeats(i){
+ if(!room.host||g)return
+ send('seats',{index:i})
+}
+function randomBand(){
+ if(!g.drafting||g.turn!==p.i)return
+ pickGang(g.gangs[Math.floor(Math.random()*g.gangs.length)])
+}
+function winnerReason(rows){
+ const [a,b]=rows
+ if(!b||a.points!==b.points)return ''
+ const text=a.legends!==b.legends?'больше легенд':a.deaths!==b.deaths?'меньше жетонов смерти':'равны все показатели'
+ return '<p>При равенстве очков — '+text+'.</p>'
+}
+function dramaticPlay(ev){
+ if(!enabled('motion')||!animFactor()||!$('#shade').hidden||reader.open)return
+ const hero=ev.c>=1611&&ev.c<=1640||ev.c>=36158&&ev.c<=36169||ev.c===36151
+ if(!hero)return
+ const box=document.createElement('div')
+ box.className='legend-stage'
+ box.innerHTML=pic(ev.c)+'<strong>'+esc(g.people[ev.who]?.name||'')+' · '+esc(cardLabel(ev.c))+'</strong>'
+ $('#live').append(box)
+ box.animate([{opacity:0,transform:'scale(.67)'},{opacity:1,offset:.29},{opacity:1,offset:.64},{opacity:0,transform:'scale(1.13)'}],{duration:1040*animFactor()}).onfinish=()=>box.remove()
+}
 
 async function boot(){
  try{

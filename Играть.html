@@ -171,7 +171,7 @@ svg.ico{display:inline-block}
 .hpchange{position:fixed;pointer-events:none;z-index:10;font:italic 38px Impact;text-shadow:0 3px 4px black;animation:up 1.15s forwards}@keyframes up{to{transform:translateY(-65px);opacity:0}}
 @media(prefers-reduced-motion:reduce){#arena *{transition:none!important}}
 </style><main><div hidden id="network"></div><svg id="runes" width="740" height="740" viewBox="-370 -370 740 740" stroke="#cd88ff" fill="none" stroke-width="2"><circle r="336"/><circle r="329"/><circle r="290"/><circle r="270"/><circle r="190"/><path d="M0 -288 250 144 -250 144Z M0 288 250 -144 -250 -144Z"/><g id="marks"></g></svg>
-<div id="sky"></div><canvas id="dust"></canvas><div id="arena"><canvas id="seal" width="1300" height="1300"></canvas><div id="live"></div><div id="final-alert" hidden role="alert" aria-atomic="true"><strong>Последний ход</strong>Забрали последний жетон. В конце хода считаем очки.</div><div id="aim-dim" hidden></div><svg id="aim-svg" aria-hidden="true"></svg><div id="aim-badge" hidden></div><div id="fx-layer" aria-hidden="true"></div><div id="dice-tray" hidden aria-hidden="true"></div><div id="reveal" hidden aria-hidden="true"></div></div><div id="toast"></div><div id="shade" hidden onclick="if(event.target===this)closePanel()"><article></article></div><img id="zoom" alt=""><div id="reading-note" hidden role="status"><button id="reading-refresh" onclick="refreshReading()">Обновить данные</button><button id="reading-back" onclick="closePanel()">К столу</button></div>
+<div id="sky"></div><canvas id="dust"></canvas><div id="arena"><canvas id="etch" width="1920" height="1040"></canvas><canvas id="shards-left" class="edge-shards" width="200" height="650" aria-hidden="true"></canvas><canvas id="shards-right" class="edge-shards" width="200" height="650" aria-hidden="true"></canvas><canvas id="star-wheel" width="1300" height="1300"></canvas><canvas id="seal" width="1300" height="1300"></canvas><div id="live"></div><div id="final-alert" hidden role="alert" aria-atomic="true"><strong>Последний ход</strong>Забрали последний жетон. В конце хода считаем очки.</div><div id="aim-dim" hidden></div><svg id="aim-svg" aria-hidden="true"></svg><div id="aim-badge" hidden></div><div id="fx-layer" aria-hidden="true"></div><div id="dice-tray" hidden aria-hidden="true"></div><div id="reveal" hidden aria-hidden="true"></div></div><div id="toast"></div><div id="shade" hidden onclick="if(event.target===this)closePanel()"><article></article></div><img id="zoom" alt=""><div id="reading-note" hidden role="status"><button id="reading-refresh" onclick="refreshReading()">Обновить данные</button><button id="reading-back" onclick="closePanel()">К столу</button></div>
 <style>@layer original{
 #screen{position:absolute;inset:0;padding:40px 76px;background:radial-gradient(ellipse at 68% 45%,#38195988,#110d1bfd 86%);z-index:2}main:has(#screen:not([hidden]))>:is(nav,section,#middle,.row,footer,#finish){visibility:hidden}
 header,.spread{display:flex;align-items:center;justify-content:space-between}header{height:74px;margin-bottom:38px;border-bottom:1px solid #553664;padding-bottom:24px}header button,.rail button{background:transparent;border:0}header .avatar{width:53px;height:53px}header button.row{border:1px solid #684881;padding:6px 16px}.seat h3,.podium h3{font-family:Segoe UI,sans-serif;font-style:normal;text-transform:none;font-size:21px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:0}.seat button{font-size:17px!important;color:#ffab61;background:transparent;border:0;padding:4px}.seat h3{margin:4px auto!important}.seat .avatar{margin-bottom:11px!important}.avatarGrid{display:grid;grid-template-columns:repeat(3,100px);gap:17px;justify-content:center;margin:15px auto 23px}.avatarGrid button{padding:10px;border-radius:50%}.avatarGrid .active{outline:3px solid #ff9736}.avatarGrid .active .avatar{box-shadow:none}.profile label{display:block;text-align:left;margin-bottom:10px}.profile input{width:100%;margin-top:7px}.profile{width:500px}header .row{gap:20px}
@@ -251,7 +251,7 @@ main>.row:has(#hand){padding-inline:34px}
  repeating-radial-gradient(circle at 20% 80%,#ffffff05 0 2px,transparent 2px 14px),
  #0f0b1c}
 #sky:after{content:'';position:absolute;inset:0;opacity:.16;pointer-events:none;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E") 0 0/240px;mix-blend-mode:overlay}
-#arena #seal{animation:sealSpin 150s linear infinite;transform-origin:center;will-change:transform}
+#arena #seal{animation:sealSpin 40s linear infinite;transform-origin:center;will-change:transform}
 @keyframes sealSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 body.fx-off #arena #seal,body.fx-off .legend .card,body.fx-off .has-prize .avatar,body.fx-off .lowhp .avatar{animation:none!important}
 #arena .card{box-shadow:0 10px 20px #06020dcc,0 2px 4px #00000080,0 0 0 1px #c39be82a;transition:transform .16s cubic-bezier(.22,1,.36,1),box-shadow .16s ease,opacity .18s ease,filter .18s ease}
@@ -509,8 +509,12 @@ img[data-trait]{cursor:zoom-in}
 .gang-book>img{width:275px;max-height:405px;border-radius:13px}
 .gang-book p{margin:0 0 16px;line-height:1.45}
 .gang-roster{display:flex;gap:10px;flex-wrap:wrap}
+.stock-card{display:inline-block;position:relative;vertical-align:middle;line-height:0}
+.stock-count{position:absolute;right:4px;top:5px;padding:3px 8px;pointer-events:none;border:2px solid #ffbc54;border-radius:9px;background:#231330;color:#ffe4a1;font:800 21px/1.1 "Segoe UI",sans-serif;box-shadow:0 2px 6px #090412bd}
+#shade .card:disabled:has(.stock-count){opacity:1;filter:none}
+#shade .card:disabled .stock-card:has(.stock-count) img{opacity:.55}
 #shade .gang-roster img{width:104px;height:auto;aspect-ratio:5/7;object-fit:contain;border-radius:7px;cursor:zoom-in}
-#shade .gang-roster:has(img:nth-child(3):last-child) img,#shade .gang-roster:has(img:nth-child(2):last-child) img{width:167px}
+#shade .gang-roster:has(>.stock-card:nth-child(3):last-child) img,#shade .gang-roster:has(>.stock-card:nth-child(2):last-child) img{width:167px}
 #shade .gang-book>img{height:auto;object-fit:contain}
 #shade .gang-book>div{flex:1;min-width:0}
 .config{gap:14px;flex-wrap:wrap}
@@ -546,7 +550,230 @@ img[data-trait]{cursor:zoom-in}
 #reading-note button{font:600 16px/1.2 "Segoe UI",sans-serif;border:1px solid #9064ab;border-radius:7px;background:#37204a;color:#fff4ff;padding:10px 14px}
 #reading-note.urgent #reading-back{background:#ffb258;border-color:#ffc882;color:#23132e}
 #reading-note button:is(:hover,:focus-visible){outline:2px solid #ffe6ad}
-</style><script>
+/* Магическая арена */
+#sky{background:radial-gradient(ellipse at 50% 57%,#65318e,#37194e 31%,#21112f 63%,#10091c 90%)}
+#arena #etch{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#arena #seal,#arena #star-wheel{position:absolute;width:930px;height:930px;left:495px;top:112px;opacity:.63;z-index:-1;pointer-events:none}
+#arena #star-wheel{animation:sealSpin 62s linear infinite reverse;opacity:.37}
+body.fx-off #arena #star-wheel,body.low-detail #arena #star-wheel,body.low-detail #arena #seal{animation:none}
+@media(prefers-reduced-motion:reduce){#arena #star-wheel{animation:none}}
+#arena #seal,#arena #star-wheel{mask-image:radial-gradient(circle,#000 0%,#000 95%,transparent 100%)}
+#arena #etch{opacity:.94}
+#arena .edge-shards{--offset:calc(50% - var(--extent)/2 - 1px);position:absolute;top:120px;pointer-events:none;z-index:-1}
+#shards-left{left:var(--offset)}
+#shards-right{right:var(--offset);transform:scaleX(-1)}
+body.low-detail .edge-shards{display:none}
+#arena .feed .event .ev-text{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.16}
+#arena #turn.own:not(.final-turn){min-width:330px;height:50px;bottom:264px}
+#arena #turn.own:not(.final-turn) .turn-owner{display:none}
+#arena #turn.own:not(.final-turn) .turn-task button{width:100%;color:#ffcb80}
+#arena #hand .card{transform-origin:50% 50%}
+#arena header{height:104px;padding:0 28px;background:linear-gradient(#10091ef7,#180d27ee);border-bottom:2px solid #795074;box-shadow:0 6px 20px #11081b}
+#arena .brand{width:242px;transform:none}
+#arena .brand h1{font-size:38px}
+#arena .brand small{font-size:13px}
+#arena header>.flex{gap:17px}
+#arena .foe{background:linear-gradient(110deg,#39204b,#21142f);border:1px solid #694574;box-shadow:inset 0 2px #ffffff0d,0 5px 12px #08051588;border-radius:48px 10px 10px 48px;padding:4px 16px 4px 2px;width:305px;height:85px;gap:12px;justify-content:flex-start}
+#arena .foe:before{display:none}
+#arena .foe .avatar{flex:none;width:77px;height:77px;box-shadow:0 0 0 2px var(--a),0 0 18px #0007}
+#arena .foe:nth-child(1){--a:#fa995c}#arena .foe:nth-child(2){--a:#58d8ce}#arena .foe:nth-child(3){--a:#ff7a96}#arena .foe:nth-child(4){--a:#98adff}
+#arena .foe>div{flex:1;min-width:0}
+#arena .foe .name>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#arena .foe .stats{justify-content:space-between;gap:4px}
+#arena .foe.current{border-color:#ffbf59;box-shadow:0 0 24px #ff98364a}
+#arena .foe.choosing{border-color:#ff9250;animation:decisionGlow 1.6s infinite alternate}
+@keyframes decisionGlow{to{box-shadow:0 0 25px #fa89408c}}
+#arena header>.flex:not(:has(.foe:nth-child(4))) .foe{width:366px}
+#arena header>.flex .foe:only-child{width:424px}
+#arena .tools{width:308px;flex-shrink:0}
+#arena .tools button{border-radius:10px;background:#301c40}
+#arena .tools .flex{gap:7px}
+#arena #shops{top:128px;gap:67px}
+#arena .shop:not(.market){width:277px}
+#arena .shop .row{gap:22px}
+#arena .shop .label{margin-bottom:13px;font-size:25px;letter-spacing:1.6px}
+#arena .shop .label small{font:19px Impact;color:inherit;opacity:.78}
+#arena .shop .card,#arena .vacant{width:165px;height:234px}
+#arena .can .price{background:#ffbf59;border-color:#ffe8a8;color:#361523}
+#arena .can .price svg{color:#6b2e12}
+#arena .can img{box-shadow:0 0 0 2px #ffbd55,0 0 21px #ff972657}
+#arena #mid{top:455px;left:71px;right:71px;grid-template-columns:366px 1fr 366px;height:279px}
+#arena .feed,#arena .turnbox{height:274px;padding:20px 21px;background:linear-gradient(125deg,#2c163fee,#140b23ed);border:1px solid #805183;border-radius:12px;box-shadow:0 8px 20px #0f041b80,inset 0 0 30px #91559312}
+#arena .feed h3{margin:0 0 12px;font-size:24px}
+#arena .feed .event{height:47px;margin:0;font-size:17px;gap:8px}
+#arena .turnbox{border-color:#bc8149;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px}
+#arena .turnbox h2{font-size:39px;margin:0;line-height:1.12}
+#arena .power{margin:0}
+#arena #end{margin:5px auto;width:100%}
+#arena .turnbox small{font-size:17px;color:#cbb6df;margin-top:8px}
+#arena .played .card{width:142px}
+#arena .played{height:201px;gap:0}
+#arena #lower{height:277px;background:linear-gradient(#170b25ba,#10091ff7);border-top:2px solid #93628c}
+#arena #turn{bottom:255px;max-width:980px;min-height:48px;border-radius:28px;overflow:hidden}
+#arena #turn .turn-owner{background:#402049;color:#ffca76}
+#arena #turn .turn-owner b{color:#ffebdb}
+#arena #turn.respond .turn-owner,#arena #turn.final-turn .turn-owner{background:#852f23;color:white}
+#arena #hand{top:29px;height:233px;width:950px;gap:0}
+#arena #hand .card{width:161px}
+#arena #hand .card:hover{transform:translateY(-13px) scale(1.05);z-index:10}
+#arena .stack{top:37px}
+#arena .stack .card{width:124px}
+#arena .left{left:328px}#arena .right{right:328px}
+#arena #self{top:28px;left:52px}
+#arena #band{top:19px;right:47px;padding:12px;width:252px;border:1px solid #b678db;border-radius:11px;background:linear-gradient(#46235a,#221331)}
+#arena #band .row{margin:9px auto}
+#arena #band .sub{padding:5px 13px}
+#arena #band:has(.btn-summon+.btn-summon) .row{height:105px}
+#arena #band:has(.btn-summon+.btn-summon) .card{max-height:100px}
+#arena #band:has(.btn-summon+.btn-summon) .compact .card{height:48px}
+#arena #band .btn-summon{font-size:15px;margin-top:3px;padding:5px 7px}
+#arena .dropzone,#arena #hand .reorder{outline:3px dashed #ffbf55;outline-offset:6px;border-radius:16px;background:#ffc04a22}
+#arena .pulse{animation:markZone 1.6s ease}
+@keyframes markZone{35%,70%{outline:4px solid #ffc861;box-shadow:0 0 36px #fc964f}}
+#arena .handoff{pointer-events:none}
+#arena .turnHistory{margin-top:7px}
+#arena .turnHistory .caption{margin-top:0}
+#arena .turnHistory:empty{display:none}
+#arena .shop .price.sale{border-color:#79ffb8;background:#163b31;color:#92ffce}
+#arena .shop .price.tax{border-color:#ff718a;color:#ffb1b8;background:#3c182d}
+#arena #turn .turn-task{font-size:19px}
+.j-tools,.prefs-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.j-tools input{min-width:140px;width:220px;flex:1}.j-tools *{font-size:16px}
+.prefs-line label,.warnings button{background:#352044;padding:10px 14px;border:1px solid #764990;border-radius:8px;font-size:17px}
+.prefs-line input{width:auto;accent-color:#ff9f45;vertical-align:middle}
+.warnings{display:grid;gap:9px;margin:19px 0}
+.warnings button{text-align:left;color:#ffdb97}
+#arena .foe.drop,#arena #self.drop{outline:3px solid #ffbc57}
+#arena .stat[onclick]:hover{color:#ffd480;text-decoration:underline}
+#arena .feed .event:hover{cursor:pointer}
+#arena .event .ev-text{min-width:0}
+#arena .feed .event img{flex:none}
+#arena .brand small,#arena .brand h1{white-space:nowrap}
+#arena .tools .meta-line{font-size:14px}
+#arena .tools .ping{font-size:13px}
+#arena .tools button{flex:none}
+#arena .tools .flex:has(.dev-btn) button{width:38px}
+#arena .foe .stats.dense{font-size:16px}
+#arena #self .name span:first-child{max-width:208px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#arena #self .stats{gap:13px}
+#arena .foe .stats .stat{gap:3px}
+#arena .foe .name{max-width:none}
+#arena .foe .meter{width:100%}
+#arena #band .label{letter-spacing:1px}
+#screen .lineup .slot:hover{border-color:#ffb055}
+#screen .lineup .slot{background:linear-gradient(150deg,#40204e99,#180c28bc)}
+#screen .lineup .avatar{box-shadow:0 0 0 3px #ffb762,0 0 26px #bd623956}
+body.low-detail #dust,body.low-detail #etch{display:none}
+body.low-detail #arena .foe{animation:none}
+.j-tools button,.prefs-line button{font-size:16px}
+#shade .j-row .copy-line{font:15px "Segoe UI";padding:4px 8px}
+#shade .j-row{display:flex;align-items:center}
+#shade .j-msg{flex:1}
+#shade .j-row img{flex:none}
+#shade .j-row[hidden]{display:none}
+
+#arena .turn-intro{position:absolute;top:56%;left:50%;transform:translate(-50%,-50%);z-index:25;pointer-events:none;display:flex;align-items:center;gap:25px;padding:22px 110px;background:linear-gradient(90deg,transparent,#160b24fa 17%,#291032 83%,transparent);font:40px Impact;letter-spacing:2px;color:#ffd082;text-transform:uppercase;text-align:center;text-shadow:0 3px #8f3518}
+#arena .turn-intro small{display:block;color:white;font:18px "Segoe UI";letter-spacing:1px}
+#shade a{color:#ffce85}
+#arena .turn-intro .avatar{display:block}
+#arena .played.dropzone{min-width:500px;position:relative;z-index:6}
+#arena .stack .card.dropzone{outline:4px dashed #ffc16f}
+#shade .j-row .copy-line{flex:none}
+
+#arena #shops button.card[draggable=true]{-webkit-user-drag:element;cursor:grab}
+#arena .card[draggable=true]:active{cursor:grabbing}
+#arena .dropzone{pointer-events:auto}
+#screen .lineup .seat{background:linear-gradient(150deg,#422552aa,#1d1029cc);box-shadow:0 12px 30px #11041d66}
+#screen .lineup .seat:hover{border-color:#ffb055}
+
+.local-replay,.legend-stage{position:absolute;inset:0;display:grid;place-items:center;z-index:500;background:#10061ddb;text-align:center}
+.local-replay section{display:block;width:700px;padding:24px;color:#ffe7c2;font-size:23px}
+.local-replay img,.legend-stage img{width:274px;border-radius:15px;box-shadow:0 10px 60px #ef8e4559;display:block;margin:20px auto}
+#arena .legend-stage{pointer-events:none;z-index:18;background:radial-gradient(ellipse,#0c051cf0,transparent 70%);display:flex;flex-direction:column;justify-content:center}
+#arena .legend-stage strong{color:#ffd988;font-size:30px;text-shadow:0 4px 8px #000}
+#screen .lineup .seat button.seat-move{font-size:15px;margin-left:4px;padding:5px 8px}
+#screen .lineup .seat .seat-move:hover{color:#ffc773}
+#arena .shop .price.sale:not(.can .price){background:#21162e;color:#b1ebd2;border-color:#759486}
+#shade .j-row .copy-line{margin:0 1px;padding:5px 7px}
+#shade #catalog small{max-width:180px}
+#shade .gangpick .row{flex-wrap:wrap}
+#arena .foe .meter{max-width:100%}
+#arena .turnbox .done{box-shadow:0 0 25px #ff9a42aa,0 5px #b84725}
+#arena .foe .name>span:first-child{min-width:0}
+#arena .foe .name{display:flex}
+#arena .foe .name .prize-tag{flex:none}
+#arena .foe .stats{min-width:0}
+
+#arena .turnbox .power{position:relative;gap:8px;height:60px}
+#arena .turnbox .power b{position:relative;isolation:isolate;display:grid;place-items:center;min-width:66px;height:64px;color:#fff4cf;text-shadow:0 2px 3px #661830;font-size:32px;filter:drop-shadow(0 0 7px #ff8e4780)}
+#arena .turnbox .power b:before{content:'';position:absolute;inset:0;z-index:-1;background:conic-gradient(from 25deg,#fba245,#ca5715 17%,#77223d 17%,#ea7022 43%,#aa381e 43%,#ffb849 72%,#ffe68a 72%,#e57413);clip-path:polygon(50% 0,95% 26%,91% 73%,50% 100%,9% 73%,5% 26%)}
+.power-change{position:absolute;left:103%;font:bold 23px Segoe UI;white-space:nowrap;pointer-events:none}
+#arena .balance{position:absolute;bottom:-35px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#251434;color:#ffb1b8;border:1px solid currentColor;padding:4px 11px;font:bold 16px Segoe UI;border-radius:12px;pointer-events:none;z-index:5}
+#arena .can .balance{color:#ffdc88}
+#arena .turnbox{gap:7px}
+#arena:not(.my-move) .turnbox{border-color:#a67cd4}
+#arena:not(.my-move) .turnbox h2{color:#ddc3ff;text-shadow:0 4px #522266}
+#arena.my-move #lower{border-top-color:#ffbf69;box-shadow:0 -6px 36px #ff95361f}
+#arena.last-move #lower{border-top-color:#ff5f55;box-shadow:0 -20px 70px #ef2e3938}
+#arena.last-move #seal{filter:hue-rotate(70deg)}
+@media(prefers-reduced-motion:no-preference){
+body:not(.fx-off) #arena #hand .card{transition:translate .23s ease,transform .28s cubic-bezier(.22,1.52,.46,1)}
+body:not(.fx-off) #arena #hand .card:hover{transform:translateY(-15px) scale(1.05)}
+body:not(.fx-off) #arena #hand .card:hover img{transform:perspective(750px) rotateY(var(--tilt,0deg))}
+body:not(.fx-off) #arena #hand:not(:active) .card:has(~.card:hover){translate:-16px 0}
+body:not(.fx-off) #arena #hand:not(:active) .card:hover~.card{translate:16px 0}
+body:not(.fx-off) #arena #hand:not(:hover) .card img{animation:handBreath 4.8s ease-in-out infinite alternate}
+body:not(.fx-off) #arena #hand .card:nth-child(even) img{animation-delay:-2.3s}
+@keyframes handBreath{to{translate:0 -3px}}
+}
+.player-tabs,.player-links{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.player-tabs button,.player-links button{border:1px solid #845895;padding:6px 11px;border-radius:12px;font-size:16px}
+.player-links .active,.player-tabs .active{color:#1d1029;background:#ffca76}
+.drawer-sec[hidden]{display:none!important}
+.journal-list .round-start{border-top:1px solid #885e9e;padding-top:14px;margin-top:12px}
+#arena .aim .foe:hover,#arena.aim .foe.drop:hover{outline:3px solid #ff505f}
+#screen:has(.lineup){padding-block:calc(18px + var(--inset-y,0px))}
+#screen:has(.lineup) header{height:60px;margin-bottom:12px}
+#screen:has(.lineup) h1{font-size:44px}
+#screen:has(.lineup) .sub{margin:8px 0}
+#screen .lineup{height:414px;isolation:isolate;position:relative;display:block;margin:10px auto 16px}
+.lobby-ring{position:absolute;width:570px;height:570px;left:50%;top:50%;translate:-50% -50%;opacity:.6;z-index:-1;pointer-events:none}
+#screen .lineup .seat{position:absolute;left:50%;top:4px;translate:-50% 0;width:241px;height:180px;padding:8px 6px;gap:1px;border-radius:36px 10px;background:linear-gradient(145deg,#412354,#180f26);display:flex;flex-direction:column;justify-content:center;align-items:center}
+#screen .lineup .seat.empty{border:2px dashed #9564a5aa;background:#1a102888}
+#screen .lineup .seat:nth-of-type(n){top:var(--y);left:calc(50% + var(--x))}
+.lineup>:nth-child(2){--x:0px;--y:0px}
+.lineup>:nth-child(3){--x:454px;--y:78px}
+.lineup>:nth-child(4){--x:180px;--y:228px}
+.lineup>:nth-child(5){--x:-180px;--y:228px}
+.lineup>:nth-child(6){--x:-454px;--y:78px}
+#screen .lineup .seat .avatar{width:63px;height:63px;margin:0 auto 2px!important}
+#screen .lineup .own .avatar{cursor:pointer}
+#screen .lineup .seat:has(.ok){box-shadow:0 0 24px #65ffbb28,inset 0 0 30px #47e5ac0c;border-color:#76edbd}
+#screen .lineup .own{outline:2px solid #ffba53;outline-offset:3px}
+#screen .lineup .seat h3{font-size:21px}
+#screen .lineup .seat button{font-size:15px}
+#screen:has(.lineup) .config{padding:14px 20px}
+#screen:has(.lineup) .bottom{margin-top:16px}
+@media(prefers-reduced-motion:no-preference){
+body:not(.fx-off) .lobby-ring{animation:sealSpin 60s linear infinite}
+body:not(.fx-off) #eventReader[open]::backdrop{background:radial-gradient(#9b33a963,#120921ce)}
+body:not(.fx-off) #arena .crew-mark{animation:crewEntry .34s ease-out}
+@keyframes crewEntry{from{scale:.5;opacity:0}}
+}
+#arena .death-card{position:absolute;top:445px;left:50%;transform:translateX(-50%);z-index:28;background:linear-gradient(120deg,#39162e,#180b26);border:2px solid #ff7b82;box-shadow:0 6px 32px #170511;border-radius:20px;display:flex;align-items:center;gap:25px;padding:14px 28px;cursor:pointer;max-width:740px}
+.death-card b{font:29px Impact;color:#ff9999}
+.death-card p{margin:8px 0}
+.death-card .revival{color:#92efbd;min-height:26px}
+.discard-controls{display:flex;gap:10px;margin-bottom:12px}
+.discard-controls input{min-width:0;flex:1}
+.discard-controls+.row [hidden]{display:none!important}
+.record-line{font-size:18px;color:#fed28a;margin:8px auto}
+#res-content{overflow-x:auto}
+#arena .foe.drop:hover{box-shadow:0 0 32px #ff475e}
+#arena #band .ready{outline:2px solid #ffcf65}
+#arena #band .spent{opacity:.72}
+#arena #band .label{font-size:18px}
+</style><script type="application/octet-stream" id="damage-clip">SUQzBAAAAAABAFRYWFgAAAASAAADbWFqb3JfYnJhbmQAZGFzaABUWFhYAAAAEQAAA21pbm9yX3ZlcnNpb24AMABUWFhYAAAAHAAAA2NvbXBhdGlibGVfYnJhbmRzAGlzbzZtcDQxAFRTU0UAAAAPAAADTGF2ZjU4LjE5LjEwMgAAAAAAAAAAAAAA//uQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAABRAACF3wAGCQwPEhIVGBwfHyIlKCsrLjE1ODs7PkFER0dKTlFUVFdaXWBgY2dqbXBwc3Z5fHx/g4aJiYyPkpWVmJyfoqWlqKuusbG1uLu+vsHEx8rKztHU19ra3eDj5+fq7fDz8/b5/P8AAAAATGF2YzU4LjM0AAAAAAAAAAAAAAAAJAJAAAAAAAAAhd/Ze7o3AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//uQZAAP8AAAaQAAAAgAAA0gAAABAAABpAAAACAAADSAAAAETEFNRTMuOTkuNVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuOTkuNVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//uSZECP8AAAaQAAAAgAAA0gAAABAAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjk5LjVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7kmRAj/AAAGkAAAAIAAANIAAAAQAAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy45OS41VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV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ynKgAHn/5///+f+R/P/9mkaQO6CcweARb5UCggAQsCA4BhcAQCEBwwQGTKIALfmfCMHEkyWEQSRzFhBCCgRFI83UzAoeMtlIw4IEeAqMF5RABLYMAURpQUfJgdSkkAAcAGAgI6HGKoBvr+ZUwmPpgODDBjI0UUGA4soIgs4BPDBcgIlVWZL8SqBIknMZawhYUMTLiIoMqFQuCIs6HgZeA8vwIEBi8oxmwOJrJYLnrTxvxC42CwtaG//6V0Jyma0h5TjQ4sTwmez3//su//uQZMmO9ktETQO7VGAUC8biAAKe1uj/Om5s8ZBesdwAAD74/1////theyCKBwTh2DENxo2svswVfsb7lhUBFDy0DbsARmEQFuBjxosvBcQDLTxqzMJiqhMq7D3hv6YCjmnkOmeogJzFxASMoCUoSGBCKBKUmwEglThgisysa9GcCEQZH8YuKMDwNQHABljheVJcqgAZMaExEygdOYwIxFUu2juZRWEQCJWvUKACoAgtmSoxGDMcMY+nnKZN8OQQ60GR6i96YBo71yMY65R///////rv3evy46TM/wRweaI/gAAAFAAAAto///X9v+30//0WlOn6dk////RmHCpMGGClIUHkXAIzGyqKFg62i6akki2lCSM3pUxok8UQSViTs5xEfjGsKmPamBVOGI49GI4Nt6YEACQqsCCRhn5AKiyah1VYofAaHVWEFCgVDjiAUeFDQQoxcBBIgYGDPKYgIGAhZiYWukkFWONSa2RCpAFq+FS8FDJgY4LDYyBKNKMw0igoADjltU1GD7zvr7uR6Y3yxFsqaTPthne///////9f//uSZLGO5RszTwtd04IkbCfdBAKO1djNPm13bhB2Md5MAJfa9xD0LkJyFHKPH1V///6ov02bGskkH/X/z//y/l//r9/+vr//oLKKuHoiInZANmEhJkAAAAAYLCmBYEuuy5nIwAoWAUwWBktIY8iwBQRMERlR1MEQAMGQGMLALMaRYMcyAN44dMtADEIHN0MCG1Di4xh4Eo0CAUFTBICo0qPpHqwmADwCAhQ8OHNSEBCCxdBkAAg8XvJh4BIxoQy4a948X4bin0QDbIxAcs5LYEycgCBwEvaNs7LKGWhK3y/7SM68uY01pXMubPKoAo8gMhoMRqVJfX9DJ7FH6nVI3Fs/ACJ+zpAhv////////////7R4uwjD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DSAAAAEAAAGkAAAAIAAANIAAAASqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpMQU1FMy45OS41qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/+5JkQI/wAABpAAAACAAADSAAAAEAAAGkAAAAIAAANIAAAASqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMuOTkuNaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//uSZECP8AAAaQAAAAgAAA0gAAABAAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkxBTUUzLjk5LjWqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqv/7kmRAj/AAAGkAAAAIAAANIAAAAQAAAaQAAAAgAAA0gAAABKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpMQU1FMy45OS41qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/+5JkQI/wAABpAAAACAAADSAAAAEAAAGkAAAAIAAANIAAAASqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMuOTkuNaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//uSZECP8AAAaQAAAAgAAA0gAAABAAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkxBTUUzLjk5LjWqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqv/7kmRAj/AAAGkAAAAIAAANIAAAAQAAAaQAAAAgAAA0gAAABKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo=</script><script>
 const $=s=>document.querySelector(s),board=$('main'),ui=$('#screen'),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const av=(i,mark='')=>'<span class="avatar" style="background-position:'+(1+49*(i%3))+'% '+(1+49*Math.floor(i/3))+'%">'+mark+'</span>'
 let scale
@@ -603,8 +830,32 @@ const AudioFX=(()=>{
   sfxGain.gain.setTargetAtTime(volVal('sfx')*0.55,t,0.05)
   alertGain.gain.setTargetAtTime(volVal('alert')*0.62,t,0.05)
  }
+ // https://www.myinstants.com/en/instant/man-screaming-aaaah-32768/
+ let clip=null,voice=null,pending=false
+ function prepareHit(){
+  if(!clip&&ctx){
+   const data=Uint8Array.from(atob($('#damage-clip').textContent),c=>c.charCodeAt(0))
+   clip=ctx.decodeAudioData(data.buffer).catch(()=>null)
+  }
+  return clip
+ }
+ async function scream(){
+  if(!ctx||ctx.state!=='running'||voice||pending||isMuted()||!volVal('sfx')||!enabled('scream'))return
+  pending=true
+  const buffer=await prepareHit()
+  pending=false
+  if(isMuted()||!enabled('scream')||!volVal('sfx'))return
+  if(!buffer){play('hit');return}
+  const src=ctx.createBufferSource(),gain=ctx.createGain()
+  gain.gain.value=.78
+  src.buffer=buffer;src.connect(gain);gain.connect(sfxGain)
+  voice=src
+  src.onended=()=>{voice=null;gain.disconnect()}
+  src.start()
+ }
  function unlock(){
   const c=ensure();if(!c)return
+  prepareHit()
   if(c.state==='suspended')c.resume().catch(()=>{})
   applyLevels()
  }
@@ -660,7 +911,7 @@ const AudioFX=(()=>{
    ctx.resume().then(()=>{if(performance.now()<until)play(name)}).catch(()=>{})
   }
  }
- return {unlock,play,applyLevels,notify}
+ return {unlock,play,applyLevels,notify,scream}
 })()
 document.addEventListener('pointerdown',()=>AudioFX.unlock(),{passive:true})
 document.addEventListener('keydown',()=>AudioFX.unlock(),{passive:true})
@@ -760,6 +1011,7 @@ function resumeTableAfterReading(){
  })
 }
 function closePanel(){
+ $('.local-replay')?.remove()
  editor=false;reading=null
  $('article').onscroll=null
  $('#shade').hidden=true;$('#shade').classList.remove('drawer-mode');hideDetail()
@@ -784,6 +1036,7 @@ function collapseDecision(){
 function decisionStamp(d){return d?(d.batch||d.step||room?.rev||'')+'|'+d.to+'|'+(d.source||'')+'|'+d.title:''}
 function toast(msg){clearTimeout(notice);$('#toast').textContent=msg;notice=setTimeout(()=>$('#toast').textContent='',4000)}
 document.onkeydown=e=>{
+ if($('.local-replay')){if(e.key==='Escape')$('.local-replay').remove();return}
  if(document.querySelector('#eventReader[open]'))return
  if(e.key==='Escape'){
   if($('#zoom').onclick)hideDetail()
@@ -791,10 +1044,12 @@ document.onkeydown=e=>{
   else if(!$('#shade').hidden)closePanel()
   else cancelAim()
  }
+ if(e.ctrlKey&&e.code==='Enter'&&!e.repeat&&ui.hidden&&$('#shade').hidden&&!$('#zoom').onclick&&g?.phase==='play'){e.preventDefault();endTurn()}
  if(e.code==='Space'&&!e.repeat&&ui.hidden&&$('#shade').hidden&&!$('#zoom').onclick&&!e.target.matches('input,textarea,select,button:focus-visible')){e.preventDefault();allSigns()}
 }
 const cardAt=el=>el.closest('img[data-id]')||el.closest('[data-card]')||el.closest('button')?.querySelector('img[data-id]')
 board.oncontextmenu=e=>{
+ if(targeting&&$('#shade').hidden){e.preventDefault();cancelAim();return}
  e.preventDefault();const el=cardAt(e.target),cid=el?.dataset?.id||el?.dataset?.card
  if($('#zoom').onclick)hideDetail()
  else if(e.target.dataset.trait){peek(null,e.target.src)}
@@ -816,11 +1071,11 @@ let zoomDelay;board.onmouseover=e=>{
   const leftSide=r.left<innerWidth/2
   const posLeft=leftSide?(r.right-b.left)/scale+16:(r.left-b.left)/scale-zw-16
   Object.assign(z.style,{display:'block',height:zh+'px',top:Math.max(14,Math.min(board.clientHeight-zh-14,((r.top+r.bottom)/2-b.top)/scale-zh/2))+'px',left:Math.max(12,Math.min(board.clientWidth-zw-12,posLeft))+'px'})
- },360)
+ },Number(getPref('arena.delay','270')))
 }
 board.onmouseout=()=>{if(!$('#zoom').onclick){clearTimeout(zoomDelay);$('#zoom').style.display='none'}}
 
-function page(t,html){previousHealth=null;shownTurn=null;targeting=null;seenFx=null;hideReveal();hideDice();stopParticles();ui.hidden=false;ui.innerHTML='<header><div class="logo">Крутагидон</div><small>'+t+'　•　Альфа</small></header>'+html}
+function page(t,html){deathQueue=[];deathCard?.remove();deathCard=null;lastPower=null;lastLegend=null;lastMarket=[];previousHealth=null;shownTurn=null;targeting=null;seenFx=null;hideReveal();hideDice();stopParticles();ui.hidden=false;ui.innerHTML='<header><div class="logo">Крутагидон</div><small>'+t+'　•　Альфа</small></header>'+html}
 async function request(action,fields={}){
  const t0=performance.now()
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action,rev:room?.rev,...fields}),signal:AbortSignal.timeout(6000)})
@@ -944,14 +1199,18 @@ function lobby(){
  const u=users[i]
  if(!u)return host?button(room.local?'<i>+</i>Добавить':'<i>+</i>Пригласить','invite()','seat empty'):'<div class="seat empty">Свободно</div>'
  let flag=offline.includes(i)?'Нет связи':!i?'Хост':u.ready?'Готов':'В лобби'
- return '<div class="seat box '+(i===who?'own':'')+'">'+av(u.avatar)+'<h3 class="word">'+esc(u.name)+'</h3><span class="'+(offline.includes(i)?'bad':u.ready?'ok':'')+'">'+flag+'</span><div>'+(i===who?button('Изменить имя','editName()'):host?button('Убрать','kick('+i+')'):'')+'</div></div>'
+ return '<div class="seat box '+(i===who?'own':'')+'">'+av(u.avatar)+'<h3 class="word">'+esc(u.name)+'</h3><span class="'+(offline.includes(i)?'bad':u.ready?'ok':'')+'">'+flag+'</span><div>'+(i===who?button('Изменить имя','editName()'):host?button('Убрать','kick('+i+')')+(i>1?button('←','shuffleSeats('+i+')','seat-move'):''):'')+'</div></div>'
  }).join('')
  const count=options.dlc?options.tokens||20:options.baseTokens||users.length*4
  const legends=options.dlc?30-(options.excluded?.length||0):options.legendCount||11-users.length
  const first=options.first===1?'случайный':users[Math.max(0,options.first-1)]?.name||'случайный'
- const controls='<div class="rule-summary"><b>'+rule+'</b><span>Первый ход · '+esc(first)+'　 Жетоны · '+(!options.dlc&&!options.baseTokens&&users.length<2?'4 на игрока':count)+'　 Легенды · '+(!options.dlc&&!options.legendCount&&users.length<2?'авто':legends)+'</span></div><div class="flex">'+button(host?'Настройки партии':'Условия партии','gameOptions()','setup-open')+(host&&!room.local?button('Сменить ссылку','rotate()'):'')+'</div>'
+ const controls='<div class="rule-summary"><b>'+rule+'</b><span>Первый ход · '+esc(first)+'　 Жетоны · '+(!options.dlc&&!options.baseTokens&&users.length<2?'4 на игрока':count)+'　 Легенды · '+(!options.dlc&&!options.legendCount&&users.length<2?'авто':legends)+'</span></div><div class="flex">'+(host&&users.length>2?button('Перемешать места','shuffleSeats(0)'):'')+button('Справочник','guide()')+button(host?'Настройки партии':'Условия партии','gameOptions()','setup-open')+(host&&!room.local?button('Сменить ссылку','rotate()'):'')+'</div>'
  let call=host?button('Начать партию →','start()','primary',!can):button(me.ready?'Отменить готовность':'Я готов','ready()',me.ready?'':'primary')
- page(room.local?'Локальный тест':'Radmin VPN','<div class="spread"><h1>За столом <em>'+users.length+' / 5</em></h1>'+(host?button(room.local?'Добавить игрока':'Скопировать приглашение','invite()','primary',room.local&&users.length>=5):button('Выйти из комнаты','leave()'))+'</div><p class="sub">'+(host&&room.local?'Выбери набор в настройках партии и нажми «Добавить игрока». В новой вкладке войди за стол и нажми «Я готов».':host?'Отправь приглашение друзьям из своей сети Radmin VPN. Им достаточно открыть ссылку в браузере.':'Нажми «Я готов», когда захочешь начать. Если хост изменит правила, подтверди готовность ещё раз.')+'</p><div class="lineup">'+seats+'</div><div class="box spread config">'+controls+'</div><div class="spread bottom"><div>'+text+'<small>'+(options.dlc?'Выберите банды по очереди. Победа по очкам · главный приз даёт скидку на легенды.':'Для первой партии рекомендуем базовый набор.')+'</small></div>'+call+'</div>')
+ page(room.local?'Локальный тест':'Radmin VPN','<div class="spread"><h1>За столом <em>'+users.length+' / 5</em></h1>'+(host?button(room.local?'Добавить игрока':'Скопировать приглашение','invite()','primary',room.local&&users.length>=5):button('Выйти из комнаты','leave()'))+'</div><p class="sub">'+(host&&room.local?'Выбери набор в настройках партии и нажми «Добавить игрока». В новой вкладке войди за стол и нажми «Я готов».':host?'Отправь приглашение друзьям из своей сети Radmin VPN. Им достаточно открыть ссылку в браузере.':'Нажми «Я готов», когда захочешь начать. Если хост изменит правила, подтверди готовность ещё раз.')+'</p><div class="lineup"><canvas class="lobby-ring" aria-hidden="true" width="1000" height="1000"></canvas>'+seats+'</div><div class="box spread config">'+controls+'</div><div class="spread bottom"><div>'+text+'<small>'+(options.dlc?'Выберите банды по очереди. Победа по очкам · главный приз даёт скидку на легенды.':'Для первой партии рекомендуем базовый набор.')+'</small></div>'+call+'</div>')
+ const circle=$('.lobby-ring').getContext('2d')
+ for(const k of ['#star-wheel','#seal'])circle.drawImage($(k),0,0,1000,1000)
+ const portrait=$('.lineup .own .avatar')
+ if(portrait){portrait.onclick=editName;portrait.title='Изменить имя и портрет'}
 }
 let optionDraft
 function gameOptions(reset=false){
@@ -972,7 +1231,7 @@ function renderOptions(){
   (o.dlc?'<div class="legend-count">Легенды-сокровища <strong id="legend-count">'+(30-o.excluded.length)+' из 30</strong></div>':select('legend-count','Легенды вместе с Вумом',[[0,'По правилам · '+(n>1?11-n:'по числу игроков')],...range(12)],o.legendCount,'legendCount'))
  const list=o.dlc?'<details class="legend-options"><summary>Состав легенд · Замок всегда первый</summary><div>'+legendList.map(c=>'<label data-card="'+c+'"><input type="checkbox" '+disabled+' '+(o.excluded.includes(c)?'':'checked')+' onchange="toggleLegend('+c+',this)">'+esc(cardNames[c]||cardLabel(c))+'</label>').join('')+'</div></details>':''
  const note=o.dlc?'Обычно играют с 20 жетонами. Чем меньше запас, тем раньше может закончиться партия.':'По правилам в запасе 4 жетона на каждого игрока. Размер стопки легенд зависит от числа участников.'
- panel(edit?'Настройки партии':'Условия партии','<div class="setup-fields">'+fields+'</div><p class="setup-note">'+note+'</p>'+list+'<div class="options">'+(edit?button('По правилам','gameOptions(true)')+button('Отмена','closePanel()')+button('Применить','applyOptions()','primary'):button('Закрыть','closePanel()','primary'))+'</div>','game-options')
+ panel(edit?'Настройки партии':'Условия партии',(edit?'<div class="prefs-line">'+['Быстрая','Стандартная','Долгая'].map((name,i)=>button(name,'preset('+i+')')).join('')+'</div>':'')+'<div class="setup-fields">'+fields+'</div><p class="setup-note">'+note+'</p>'+list+'<div class="options">'+(edit?button('По правилам','gameOptions(true)')+button('Отмена','closePanel()')+button('Применить','applyOptions()','primary'):button('Закрыть','closePanel()','primary'))+'</div>','game-options')
 }
 function toggleLegend(c,input){
  const set=new Set(optionDraft.excluded)
@@ -1162,19 +1421,17 @@ function estimateDamage(item,t){
 function inspect(id,mode,index){
  if(mode===1&&g.turn===p.i&&g.choice&&!g.defense&&!g.decision)return send('discard',{index})
  let act=''
- if(mine()&&mode===2)act=button((p.power<price(id)?'Нужно ещё '+(price(id)-p.power)+' мощи':'Купить за '+price(id)),'buy('+id+')','primary',p.power<price(id))
+ if(mine()&&mode===2)act='<p class="basic">'+(db.cost[id]!==price(id)?'Стоимость '+db.cost[id]+' → '+price(id)+' · ':'')+(id===1632?'Сразу разыгрывается':id===1635?'Уничтожается при получении':p.onTop||g.market.includes(id)&&[p.trait,p.temp,...(p.extraTraits||[])].includes(58)&&price(id)<=4?'На верх колоды':'В сброс, если нет других эффектов')+'</p>'+button((p.power<price(id)?'Нужно ещё '+(price(id)-p.power)+' мощи':'Купить за '+price(id)),'buy('+id+')','primary',p.power<price(id))
  if(mine()&&mode===1){
  if(id===36005)act=button('+2 мощи','play('+index+')','primary')+g.people.filter(t=>t.i!==p.i).map(t=>button('Верх колоды · '+esc(t.name)+' ('+t.deckCount+' / сброс '+t.discard.length+')','play('+index+','+t.i+')','',!t.deckCount&&!t.discard.length)).join('')
  else if(db.targets.includes(id))act='Выбери цель '+targets('play',index,id===36006||id===1626,id===36102)
  else act=button('Сыграть','play('+index+')','primary')
  }
- panel(esc(cardLabel(id)),pic(id)+'<div class="options">'+act+'</div>'+(db.partial.includes(id)?'<p class="basic">Возможны отличия от печатных правил</p>':''))
+ panel(esc(cardLabel(id)),pic(id)+quickGuide(id)+'<div class="options">'+act+'</div>'+(db.partial.includes(id)?'<p class="basic">Возможны отличия от печатных правил</p>':''))
 }
 function targets(fn,k,self=false,near=false){return g.people.filter(t=>(self||t.i!==p.i)&&(!near||[1,g.people.length-1].includes(Math.abs(t.i-p.i)))).map(t=>button(esc(t.name),fn+'('+k+','+t.i+')','primary')).join('')}
 function play(index,target){AudioFX.play('click');send('play',{index,target})}
 function buy(id){AudioFX.play('click');send('buy',{id})}
-function endTurn(){if(canSummonHint()&&!confirm('Можно призвать магангстера. Завершить ход без призыва?'))return;if(!canSummonHint()&&(p.hand.some(x=>![36003,36000].includes(x)||x===36003&&p.skulls.includes(32))||[...g.market,g.legend,g.magic?36005:null,p.lice?1600:null,!p.bought?p.fam:null].some(c=>c&&price(c)<=p.power))&&!confirm('Остались карты или доступные покупки. Завершить ход?'))return;send('end')}
-
 // === Event Formatting (Feed & Journal Drawer) ===
 function formatEvent(l){
  const c=l.c,msg=l.msg||''
@@ -1225,18 +1482,28 @@ function saveJournal(){
  link.href=url;link.download='Крутагидон-'+g.startedAt+'.txt';link.click()
  setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
+function groupTurns(){
+ const list=$('.journal-list')
+ if(!list)return
+ let last
+ for(const row of list.children){
+  const turn=row.dataset.round
+  row.classList.toggle('round-start',turn!==last)
+  last=turn
+ }
+}
 function journalRows(entries){
  return entries.map(l=>{
   const {m,rowCls,glyph}=formatEvent(l)
-  return '<div class="j-row '+rowCls+'" '+(l.c?'data-card="'+l.c+'" onclick="inspect('+l.c+')"':'')+'><span class="j-ico">'+glyph+'</span><div class="j-msg">'+(l.round?'<small style="color:#c9b4df">Ход '+l.round+' · </small>':'')+esc(m)+'</div>'+(l.c?pic(l.c):l.token>=0?skull(l.token):'')+'</div>'
+  return '<div data-round="'+Number(l.round||0)+'" class="j-row '+rowCls+'" '+(l.c?'data-card="'+l.c+'" onclick="inspect('+l.c+')"':'')+'><span class="j-ico">'+glyph+'</span><div class="j-msg">'+(l.round?'<small style="color:#c9b4df">Ход '+l.round+' · </small>':'')+esc(m)+'</div>'+(l.c?pic(l.c):l.token>=0?skull(l.token):'')+'<button class="copy-line" title="Показать событие" onclick="event.stopPropagation();previewEvent(this)">▶</button><button class="copy-line" title="Копировать событие" onclick="event.stopPropagation();copyEvent(this)">⧉</button></div>'
  }).join('')
 }
 function journal(){
  const rows=journalRows(g.log)
- panel('Журнал событий',button('Скачать журнал (.txt)','saveJournal()')+'<p style="font-size:14px;color:#c9b4df;margin:0 0 8px">Последние 600 событий · новые сверху. Наведи на карту для увеличения.</p><div class="journal-list">'+rows+'</div>','drawer journal-drawer',jumpToNewest)
+ panel('Журнал событий',journalTools()+button('Скачать журнал (.txt)','saveJournal()')+'<p style="font-size:14px;color:#c9b4df;margin:0 0 8px">Последние 600 событий · новые сверху. Наведи на карту для увеличения.</p><div class="journal-list">'+rows+'</div>','drawer journal-drawer',jumpToNewest)
  if(!reading)return
  const drawer=$('article')
- reading.journal={entries:g.log,unread:0}
+ reading.journal={entries:g.log,unread:0};groupTurns()
  drawer.onscroll=()=>{
   if(drawer.scrollTop<=1&&reading?.journal?.unread){
    reading.journal.unread=0
@@ -1253,7 +1520,7 @@ function updateJournal(){
  const state=reading?.journal
  if(!state)return
  const list=$('.journal-list'),drawer=$('article')
- const old=state.entries,next=g.log
+ const old=state.entries,next=journalFilter()
  if(old===next)return
  // Newest first. A pending action can replace the first rows, and the
  // server trims the oldest rows at 600. Keep the shared DOM in place.
@@ -1273,6 +1540,7 @@ function updateJournal(){
  while(list.children.length>removed+shared)list.lastElementChild.remove()
  for(let n=0;n<removed;n++)list.firstElementChild.remove()
  if(added)list.insertAdjacentHTML('afterbegin',journalRows(next.slice(0,added)))
+ groupTurns()
  if(scroll>1&&anchor){
   drawer.scrollTop=scroll+anchor.offsetTop-offset
   state.unread+=Math.max(0,added-removed)
@@ -1283,7 +1551,26 @@ function updateJournal(){
 }
 
 // === Player Slide-in Drawer ===
-function field(i=p.i){
+function sortPile(){
+ const controls=$('.discard-controls')
+ if(!controls)return
+ const row=controls.nextElementSibling,q=controls.querySelector('input').value.trim().toLowerCase(),sort=controls.querySelector('select').selectedIndex
+ const list=[...row.children].map((el,i)=>{
+  const id=+(el.querySelector('img')?.dataset.id||el.dataset.id)
+  el.dataset.order??=i
+  const name=cardLabel(id)
+  el.hidden=!name.toLowerCase().includes(q)
+  return {el,id,name}
+ })
+ list.sort((a,b)=>sort===2?db.cost[b.id]-db.cost[a.id]:sort===1?a.name.localeCompare(b.name,'ru'):a.el.dataset.order-b.el.dataset.order)
+ row.append(...list.map(x=>x.el))
+}
+function sectionTab(index){
+ const sections=document.querySelectorAll('article .drawer-sec')
+ sections.forEach((s,j)=>s.hidden=index>=0&&j!==index)
+ document.querySelectorAll('.player-tabs button').forEach((b,j)=>b.classList.toggle('active',j===index+1))
+}
+function field(i=p.i,tab=-1){
  const x=g.people[i],own=x.i===p.i,status=room.offline.includes(x.i)?'Офлайн':g.prize===x.i?'👑 Главный приз':'В игре'
  const chips=[
   '<span class="chip">Смертей: <b>'+x.deaths+'</b></span>',
@@ -1294,8 +1581,8 @@ function field(i=p.i){
   '<span class="chip">Урон нанесён: <b>'+(x.stat?.dmgDealt||0)+'</b></span>',
   ...(g.dlc?['<span class="chip">Притон: <b>'+(x.hide?.length??'скрыт')+'</b></span>']:[])
  ].join('')
- const traits=(x.trait?property(x.trait):'')+(x.temp?property(x.temp):'')+
-  (own&&(x.trait===63||x.temp===63)&&mine()&&!x.bonus?'<div style="margin-top:8px">'+button('Потратить 4 жизни и взять карту','useTrait()','primary')+'</div>':'')
+ const traits=(x.trait?property(x.trait):'')+(x.temp?property(x.temp):'')+(x.extraTraits||[]).map(id=>property(id)).join('')+
+  (own&&(x.trait===63||x.temp===63||x.extraTraits?.includes(63))&&mine()&&!x.bonus?'<div style="margin-top:8px">'+button('Потратить 4 жизни и взять карту','useTrait()','primary')+'</div>':'')
  const tokenInfo=hasRlyeh(x)?'<p class="rlyeh-info">'+icon('kraken')+rlyehText+'</p>':''
  const ongoing=tokenInfo+(x.field.length?'<div class="row">'+list(x.field)+'</div>':'')||'<small>Нет постоянок</small>'
  const activateBtn=own&&x.field.includes(1638)&&mine()&&!x.activated?'<div style="margin-top:8px">'+button('Атаковать соседей · 6 урона','activate()','primary')+'</div>':''
@@ -1309,8 +1596,20 @@ function field(i=p.i){
   '<div class="drawer-sec"><h4>Постоянки ('+(x.field.length+Number(!!hasRlyeh(x)))+')</h4>'+ongoing+activateBtn+'</div>'+
   '<div class="drawer-sec"><h4>'+(g.dlc?'Банда и магангстеры ('+x.crew.length+')':'Фамильяр')+'</h4>'+famOrGang+'</div>'+
   '<div class="drawer-sec"><h4>Жетоны дохлых колдунов ('+x.skulls.length+')</h4>'+tokens+'</div>'+
-  '<div class="drawer-sec"><h4>Сброс ('+x.discard.length+')</h4><div class="row">'+(list(x.discard)||'<small>Пусто</small>')+'</div></div>'
- panel(own?'Мой колдун':esc(x.name),body,'drawer',()=>field(i))
+  '<div class="drawer-sec"><h4>Сброс ('+x.discard.length+')</h4>'+(x.discard.length?'<div class="discard-controls"><input type="search" placeholder="Поиск по названию" oninput="sortPile()"><select onchange="sortPile()"><option>По порядку</option><option>По названию</option><option>По стоимости</option></select></div>':'')+'<div class="row">'+(list(x.discard)||'<small>Пусто</small>')+'</div></div>'
+ const players=g.people.map(y=>button(esc(y.name),'field('+y.i+')',y.i===i?'active':'')).join('')
+ panel(own?'Мой колдун':esc(x.name),'<div class="player-links">'+players+'</div>'+body,'drawer',()=>{
+  const pos=$('article').scrollTop
+  const idx=[...document.querySelectorAll('.player-tabs button')].findIndex(b=>b.classList.contains('active'))
+  const q=$('.discard-controls input')?.value,sort=$('.discard-controls select')?.selectedIndex
+  field(i,idx-1)
+  if(q!=null&&$('.discard-controls')){$('.discard-controls input').value=q;$('.discard-controls select').selectedIndex=sort;sortPile()}
+  $('article').scrollTop=pos
+ })
+ const sections=[...document.querySelectorAll('article .drawer-sec')]
+ const tabs=button('Все','sectionTab(-1)')+sections.map((s,j)=>button(esc(s.querySelector('h4').textContent.split(' (')[0].replace('Банда и магангстеры','Банда').replace('Колдунское свойство','Свойство').replace('Жетоны дохлых колдунов','Жетоны')),'sectionTab('+j+')')).join('')
+ sections[0]?.insertAdjacentHTML('beforebegin','<div class="player-tabs">'+tabs+'</div>')
+ sectionTab(tab<sections.length?tab:-1)
 }
 function useTrait(){send('trait')}
 function secretCard(id){send('secret',{id})}
@@ -1321,10 +1620,15 @@ function gangCanStrike(c){
  if(c===1733&&p.crew.length<2)return false
  return true
 }
+function stockPic(id,stock){
+ const copies=stock.filter(c=>c===id).length
+ const badge=copies>1?'<span class="stock-count" aria-label="Количество карт · '+copies+'">×'+copies+'</span>':''
+ return '<span class="stock-card">'+pic(id)+badge+'</span>'
+}
 function gang(){
  if(!p.gang)return g.turn===p.i?promptAction():toast('Подожди своей очереди')
  const canSummon=g.summonInfo?canSummonHint():mine()&&![1700,1735].includes(p.gang)
- panel(esc(cardNames[p.gang])+' · притон',(g.people.some(t=>t.gang===1700)&&g.contracts!=null?'<div class="chips"><span class="chip">Контракты: '+g.contracts+'</span></div>':'')+(p.lice?button('Чумовая вошь · 4 мощи × '+p.lice,'inspect(1600,2)'):'')+'<div class="row">'+card(p.gang)+p.crew.map((c,i)=>c===1723?button(pic(c),'bear('+i+')','card',!mine()||p.used.includes(i)):c===1732?button(pic(c),'inspectSacrifice('+i+')','card',!mine()||!g.tokens):button(pic(c),'aim('+i+')','card',!mine()||p.used.includes(i)||!gangCanStrike(c))).join('')+'</div><p>'+esc(g.summonInfo?.text||'Притон')+'</p><p>'+(canSummon?'Выбери магангстера для призыва':'Притон')+'</p><div class="row">'+[...new Set(p.hide)].map(id=>button(pic(id),'summon('+id+')','card',!mine()||!canSummon||(p.gang===1719&&id!==1723))).join('')+'</div><p class="basic">Нажми на магангстера, чтобы использовать его способность. Пассивные эффекты срабатывают сами.</p>','',gang)
+ panel(esc(cardNames[p.gang])+' · притон',(g.people.some(t=>t.gang===1700)&&g.contracts!=null?'<div class="chips"><span class="chip">Контракты: '+g.contracts+'</span></div>':'')+(p.lice?button('Чумовая вошь · 4 мощи × '+p.lice,'inspect(1600,2)'):'')+'<div class="row">'+card(p.gang)+p.crew.map((c,i)=>c===1723?button(pic(c),'bear('+i+')','card',!mine()||p.used.includes(i)):c===1732?button(pic(c),'inspectSacrifice('+i+')','card',!mine()||!g.tokens):button(pic(c),'aim('+i+')','card',!mine()||p.used.includes(i)||!gangCanStrike(c))).join('')+'</div><p>'+esc(g.summonInfo?.text||'Притон')+'</p><p>'+(canSummon?'Выбери магангстера для призыва':'Притон')+'</p><div class="row">'+[...new Set(p.hide)].map(id=>button(stockPic(id,p.hide),'summon('+id+')','card',!mine()||!canSummon||(p.gang===1719&&id!==1723))).join('')+'</div><p class="basic">Нажми на магангстера, чтобы использовать его способность. Пассивные эффекты срабатывают сами.</p>','',gang)
 }
 function canSummonHint(){return !!(mine()&&g.summonInfo?.ready&&!p.hand.includes(1603))}
 function sacrifice(index){send('sacrifice',{index})}
@@ -1376,7 +1680,7 @@ function promptAction(force=false){
  if(g.defense?.to===p.i){
   let a=g.defense,options=[...p.hand.filter(c=>db.defs.includes(c)),...p.field.filter(c=>c===36126)]
   requestPanel('Защита от атаки',pic(a.c,'style="height:220px"')+'<p>Выбери защиту или пропусти атаку</p><div class="row">'+options.map(id=>button(pic(id),'defend('+id+')','card')).join('')+'</div><p>'+(p.skulls.includes(35)&&!p.secretUsed?button('Секретик','defend(35)'):'')+(a.c>=1701&&a.c<=1709&&g.contracts?button('Взять контракт','defend(1603)'):'')+button('Принять атаку','defend(0)')+'</p>','defense-box')
- }else if(!g.defense&&g.turn===p.i&&g.dlc&&!p.gang)requestPanel('Выбери банду · '+(g.people.filter(t=>t.gang).length+1)+' из '+g.people.length,'<p>Нажми на банду, чтобы посмотреть её правила и магангстеров.</p><div class="row">'+g.gangs.map(id=>button(pic(id),'readGang('+id+')','card')).join('')+'</div>','gangpick')
+ }else if(!g.defense&&g.turn===p.i&&g.dlc&&!p.gang)requestPanel('Выбери банду · '+(g.people.filter(t=>t.gang).length+1)+' из '+g.people.length,button('Выбрать случайную банду','randomBand()')+'<p>Нажми на банду, чтобы посмотреть её правила и магангстеров.</p><div class="row">'+g.gangs.map(id=>button(pic(id),'readGang('+id+')','card')).join('')+'</div>','gangpick')
 }
 function defend(id){send('defend',{id})}
 const gangNotes={
@@ -1389,16 +1693,16 @@ const gangNotes={
  1735:'Шальная магия призывает магангстеров по рангу, начиная с низшего.'
 }
 function readGang(id){
- const members=Object.keys(db.files).map(Number).filter(x=>x>id&&x<(Object.keys(gangNotes).map(Number).find(k=>k>id)||1741))
- panel(esc(cardNames[id]),'<div class="gang-book">'+pic(id)+'<div><p>'+esc(gangNotes[id])+'</p><div class="gang-roster">'+members.map(c=>pic(c)).join('')+'</div></div></div>'+'<div class="options">'+button('Назад','promptAction(true)')+button('Выбрать банду','pickGang('+id+')','primary')+'</div>','gang-preview')}
+ const stock=g.gangRosters[id],members=[...new Set(stock)]
+ panel(esc(cardNames[id]),'<div class="gang-book">'+pic(id)+'<div><p>'+esc(gangNotes[id])+'</p><div class="gang-roster">'+members.map(c=>stockPic(c,stock)).join('')+'</div></div></div>'+'<div class="options">'+button('Назад',g.turn===p.i?'promptAction(true)':'browseGangs()')+(g.turn===p.i&&g.gangs.includes(id)?button('Выбрать банду','pickGang('+id+')','primary'):'')+'</div>','gang-preview')}
 function pickGang(id){send('gang',{id})}
 function encyclopedia(){
- panel('Каталог карт','<div class="row"><input id="find" oninput="catalogList()" placeholder="Номер или группа карт"><select id="category" onchange="catalogList()"><option value="">Все наборы</option><option>Крутагидон</option><option>Братство конца</option></select></div><div class="row" id="catalog"></div>')
+ panel('Каталог карт','<div class="row"><input id="find" oninput="catalogList()" placeholder="Название, номер или группа"><select id="category" onchange="catalogList()"><option value="">Все наборы</option><option>Крутагидон</option><option>Братство конца</option></select></div><div class="row" id="catalog"></div>')
  catalogList()
 }
 function catalogList(){
  let q=$('#find').value.toLowerCase(),k=$('#category').value
- $('#catalog').innerHTML=Object.entries(db.files).filter(([id,path])=>path.toLowerCase().includes(q)&&path.startsWith(k)).map(([id])=>'<div>'+button(pic(id,'loading="lazy"'),'inspect('+id+')','card')+'<small>'+esc(cardNames[id]||('№ '+id))+'</small></div>').join('')||'Ничего не найдено'
+ $('#catalog').innerHTML=Object.entries(db.files).filter(([id,path])=>(path+' '+cardLabel(+id)).toLowerCase().includes(q)&&path.startsWith(k)).map(([id])=>'<div>'+button(pic(id,'loading="lazy"'),'inspect('+id+')','card')+'<small>'+esc(cardLabel(+id))+' · ×'+(db.copies?.[id]||1)+'</small></div>').join('')||'Ничего не найдено'
 }
 function controls(){
  let buttons=room.host?button(room.paused?'Возобновить':'Пауза','send(&quot;pause&quot;)')+button('Вернуться в лобби','rematch()')+(g.phase==='play'?button('Завершить досрочно','early()'):''):''
@@ -1438,7 +1742,7 @@ function settings(){
   button(mu?'Вкл. звук':'Выкл. звук','toggleMute()',mu?'':'active')+
   button('Тест звука','AudioFX.unlock();AudioFX.play(&quot;legend&quot;)')+
   '</div></div></div>'
- panel('Партия','<p style="margin:0 0 8px">Игра сохраняется на компьютере хоста после каждого действия.</p>'+grid+'<div class="options">'+controls()+button('Каталог карт','encyclopedia()')+button('К столу','closePanel()','primary')+'</div>')
+ panel('Партия','<p style="margin:0 0 8px">Игра сохраняется на компьютере хоста после каждого действия.</p>'+grid+preferences()+'<div class="prefs-line"><label>Задержка увеличения <input type="range" min="100" max="800" step="10" value="'+Number(getPref('arena.delay','270'))+'" oninput="setPref(&quot;arena.delay&quot;,this.value)"></label></div><div class="options">'+controls()+button('Каталог карт','encyclopedia()')+button('К столу','closePanel()','primary')+'</div>')
 }
 function rematch(){if(g.phase==='end'||confirm('Вернуться в лобби всей компанией? Текущая партия завершится.'))send('rematch')}
 function recover(index){send('recover',{index})}
@@ -1477,8 +1781,8 @@ function formatDur(ms){
 }
 function resultsTabHtml(rows,titles){
  if(resTab==='overview'){
-  return '<table class="res-table"><thead><tr><th>Игрок</th><th>Титул</th><th>ПО</th><th>Легенды</th><th>Убийства</th><th>Смерти</th><th>Урон</th><th>Лечение</th><th>Покупки</th><th>Макс. удар</th><th>Защиты</th></tr></thead><tbody>'+
-   rows.map((r,i)=>'<tr><td><b>'+(i+1)+'.</b> '+esc(r.name)+'</td><td><span class="chip">'+esc(titles[i])+'</span></td><td class="'+(r.points>=0?'res-pos':'res-neg')+'">'+r.points+'</td><td>'+r.legends+'</td><td>'+r.kills+'</td><td>'+r.deaths+'</td><td>'+(r.stats?.dmgDealt??'—')+'</td><td>'+(r.stats?.healed??'—')+'</td><td>'+(r.stats?.bought??'—')+'</td><td>'+(r.stats?.maxHit??'—')+'</td><td>'+(r.stats?.defenses??'—')+'</td></tr>').join('')+'</tbody></table>'
+  return '<table class="res-table"><thead><tr><th>Игрок</th><th>Титул</th><th>ПО</th><th>Легенды</th><th>Убийства</th><th>Смерти</th><th>Нанесено</th><th>Получено</th><th>Сыграно</th><th>Лечение</th><th>Покупки</th><th>Макс. удар</th><th>Защиты</th></tr></thead><tbody>'+
+   rows.map((r,i)=>'<tr><td><b>'+(i+1)+'.</b> '+esc(r.name)+'</td><td><span class="chip">'+esc(titles[i])+'</span></td><td class="'+(r.points>=0?'res-pos':'res-neg')+'">'+r.points+'</td><td>'+r.legends+'</td><td>'+r.kills+'</td><td>'+r.deaths+'</td><td>'+(r.stats?.dmgDealt??'—')+'</td><td>'+(r.stats?.dmgTaken??'—')+'</td><td>'+(r.stats?.played??'—')+'</td><td>'+(r.stats?.healed??'—')+'</td><td>'+(r.stats?.bought??'—')+'</td><td>'+(r.stats?.maxHit??'—')+'</td><td>'+(r.stats?.defenses??'—')+'</td></tr>').join('')+'</tbody></table>'
  }
  if(resTab==='vp'){
   return '<table class="res-table"><thead><tr><th>Игрок</th><th>Карты</th><th>Легенды</th><th>Вялые палочки</th><th>Смерти (−3)</th><th>Штрафы жетонов</th><th>Итого ПО</th></tr></thead><tbody>'+
@@ -1505,19 +1809,33 @@ function renderResults(){
   return '<div class="pod-col" style="--medal:'+medal+';--glow:'+glow+';padding-bottom:'+pad+'px">'+(i===0?'<div class="crown-top">👑</div>':'')+av(r.avatar)+'<h3>'+(i+1)+'. '+esc(r.name)+'</h3><div class="pts">'+r.points+' ПО</div>'+(r.gang?'<small>'+esc(cardNames[r.gang])+'</small>':'')+'<div class="title-pill">'+esc(titles[i])+'</div></div>'
  }).join('')
  const tabs='<div class="res-tabs">'+[['overview','Обзор и титулы'],['vp','Подсчёт ПО'],['decks','Итоговые колоды']].map(([k,t])=>button(t,'setResTab(&quot;'+k+'&quot;)',resTab===k?'active':'')).join('')+'</div>'
- const content='<div id="res-content">'+resultsTabHtml(rows,titles)+'</div>'
- const actions=button('Журнал партии','journal()')+(room.host?button('Сыграть ещё раз','rematch()','primary')+button('Новая комната','resetRoom()'):'<span class="chip">Ожидание решения хоста…</span>')
+ const best=rows.slice().sort((a,b)=>(b.stats?.bestTurn||0)-(a.stats?.bestTurn||0))[0]
+ const record=best?.stats?.bestTurn?'<div class="record-line">Больше всего урона за ход · '+esc(best.name)+' · '+best.stats.bestTurn+' урона за ход №'+best.stats.bestRound+'</div>':''
+ const content=winnerReason(rows)+record+'<div id="res-content">'+resultsTabHtml(rows,titles)+'</div>'
+ const actions=button('Журнал партии','journal()')+button('Сохранить итоги','saveResults()')+(room.host?button('Сыграть ещё раз','rematch()','primary')+button('Новая комната','resetRoom()'):'<span class="chip">Ожидание решения хоста…</span>')
  page('Результаты','<div class="results-wrap"><center><h1>Итоги партии</h1><div class="results-meta"><span class="chip">Ходов: <b>'+g.round+'</b></span><span class="chip">Длительность: <b>'+dur+'</b></span><span class="chip">Всего смертей: <b>'+totalDeaths+'</b></span><span class="chip">'+(g.dlc?'Братство конца':'Базовая игра')+'</span></div><div class="results-podium">'+podium+'</div>'+tabs+content+'<div class="res-actions">'+actions+'</div></center></div>')
+ if(animFactor())document.querySelectorAll('.pod-col .pts').forEach((el,i)=>{
+  const score=parseInt(el.textContent,10)
+  if(!Number.isFinite(score))return
+  const start=performance.now()+i*165*animFactor(),original=el.textContent
+  const tick=t=>{
+   if(!el.isConnected)return
+   const progress=Math.max(0,(t-start)/(860*animFactor()))
+   if(progress>=1||!animFactor()){el.textContent=original;return}
+   el.textContent=Math.round(score*(1-(1-progress)**3))+' ПО';requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+ })
 }
 
 // Independent of transient FX. A decision can keep its own panel underneath.
-let eventGame=null,eventSeq=0,eventQueue=[]
+let eventGame=null,eventSeq=0,eventQueue=[],eventCount=0
 const reader=document.createElement('dialog')
 reader.id='eventReader'
 document.body.append(reader)
 reader.oncancel=e=>{e.preventDefault();advanceEvent()}
 function advanceEvent(){
- eventQueue.shift()
+ eventQueue.shift();eventCount=eventQueue.length?eventCount+1:0
  if(reader.open)reader.close()
  readEvent()
 }
@@ -1525,7 +1843,7 @@ function readEvent(){
  if(!eventQueue.length||reader.open||readingOpen())return
  const item=eventQueue[0]
  const title=item.k==='mayhem'?'Беспредел':'Групповая атака'
- reader.innerHTML='<header><strong>'+title+'</strong><span>Ход '+item.round+'</span></header>'+
+ reader.innerHTML='<header><strong>'+title+(eventCount+eventQueue.length>1?' · '+(eventCount+1)+' из '+(eventCount+eventQueue.length):'')+'</strong><span>Ход '+item.round+'</span></header>'+
  '<img alt="'+esc(cardLabel(item.c))+'" src="'+src(item.c)+'"><p></p>'+
  button(eventQueue.length>1?'Дальше · ещё '+(eventQueue.length-1):'Понятно','advanceEvent()','primary')
  reader.querySelector('p').textContent=item.detail||'Условия и результат доступны в журнале партии.'
@@ -1534,7 +1852,7 @@ function readEvent(){
 }
 function syncEvents(game){
  if(!game||eventGame!==game.startedAt){
-  eventGame=game?.startedAt;eventSeq=game?.logSeq??game?.fxSeq??0;eventQueue=[]
+  eventGame=game?.startedAt;eventSeq=game?.logSeq??game?.fxSeq??0;eventQueue=[];eventCount=0
   if(reader.open)reader.close()
   return
  }
@@ -1568,6 +1886,7 @@ function finalTurnNotice(){
  AudioFX.notify('finalTurn')
 }
 function render(retainReading=false){
+ trackAbsence()
  actionNotice()
  finalTurnNotice()
  syncEvents(g)
@@ -1578,8 +1897,20 @@ function render(retainReading=false){
  else showTable(retainReading)
  if(!retainReading&&(room.offline.length||room.paused))showPause()
 }
+const awayAt=new Map()
+function trackAbsence(){
+ for(const x of room?.users||[]){
+  const i=room.users.indexOf(x)
+  if(!room.offline.includes(i))awayAt.delete(i)
+  else if(!awayAt.has(i))awayAt.set(i,Date.now())
+ }
+}
+setInterval(()=>document.querySelectorAll('[data-away]').forEach(el=>{
+ const sec=Math.floor((Date.now()-(awayAt.get(+el.dataset.away)||Date.now()))/1000)
+ el.textContent=Math.floor(sec/60)+' мин '+sec%60+' с'
+}),1000)
 function showPause(){
- panel('Пауза','<p>'+(room.paused?'Хост поставил партию на паузу.':'Ожидаем подключения · '+room.offline.map(i=>esc(room.users[i].name)).join(', '))+'</p><div class="options">'+controls()+'</div>','',false)
+ panel('Пауза','<p>'+(room.paused?'Хост поставил партию на паузу.':'Ожидаем подключения · '+room.offline.map(i=>esc(room.users[i].name)+' <span data-away="'+i+'"></span>').join(', '))+'</p><div class="options">'+controls()+button('Журнал','journal()')+button('Осмотреть стол','closePanel()')+'</div>','',false)
 }
 
 // === Icons ===
@@ -1649,10 +1980,18 @@ function seal(){
  const x=$('#seal').getContext('2d');x.translate(650,650)
  function line(a,b,c,d){x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()}
  x.strokeStyle='#c37dff8a';x.lineWidth=2;x.shadowColor='#aa52ff';x.shadowBlur=10
- for(const r of [326,331,405,411,480,489,557,560,606]){x.beginPath();x.arc(0,0,r,0,Math.PI*2);x.stroke()}
+ for(const r of [480,489,557,560,606]){x.beginPath();x.arc(0,0,r,0,Math.PI*2);x.stroke()}
  for(let i=0;i<240;i++){x.rotate(Math.PI/120);line(0,565,0,i%5?572:589)}
  for(let i=0;i<48;i++){x.rotate(Math.PI/24);x.font='36px Segoe UI Symbol';x.textAlign='center';x.fillStyle='#ddacffa8';x.fillText('ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛋᛏᛒᛖᛗᛚᛜᛞᛟ'[i%24],0,-510)}
- for(let i=0;i<12;i++){x.rotate(Math.PI/6);line(0,481,416,-240);line(0,406,202,350);line(0,406,-202,350);x.beginPath();x.arc(0,447,17,0,Math.PI*2);x.stroke()}
+ // The inner star rotates independently of the outer rune ring.
+ const inner=$('#star-wheel').getContext('2d')
+ inner.translate(650,650);inner.strokeStyle='#efbaffb5';inner.lineWidth=2;inner.shadowBlur=8;inner.shadowColor='#b164ff'
+ for(const r of [160,225,320,326,405,411]){inner.beginPath();inner.arc(0,0,r,0,Math.PI*2);inner.stroke()}
+ for(let i=0;i<8;i++){
+  inner.rotate(Math.PI/4);inner.beginPath();inner.moveTo(0,-468);inner.lineTo(-115,-203);inner.lineTo(115,-203);inner.closePath();inner.stroke()
+  inner.beginPath();inner.arc(0,-365,13,0,Math.PI*2);inner.stroke()
+ }
+ for(let i=0;i<12;i++){x.rotate(Math.PI/6);x.fillStyle='#ffdc96';x.beginPath();x.moveTo(0,593);x.lineTo(7,607);x.lineTo(0,621);x.lineTo(-7,607);x.fill()}
 }
 
 // === FX Coordinator (DOM-Tracked Card Motion, Projectiles, Shields, Dice, Reveals) ===
@@ -1730,7 +2069,11 @@ function flyCard(c,from,to,dur=340,h=150,toH=h){
  const img=document.createElement('img');img.src=src(c);img.className='fx-fly'
  const w=Math.round(h*0.705),scale=toH/h
  Object.assign(img.style,{width:w+'px',height:h+'px',left:(from.x-w/2)+'px',top:(from.y-h/2)+'px'})
- spawnFx(img,[{transform:'translate(0,0) scale(1)',opacity:.98},{transform:`translate(${to.x-from.x}px,${to.y-from.y}px) scale(${scale})`,opacity:.88}],dur)
+ const dx=to.x-from.x,dy=to.y-from.y,angle=dx<0?-7:7
+ const color=c>=1611&&c<=1640?'#ffbc55':db.targets.includes(c)?'#ff6568':'#ca89ff'
+ img.style.boxShadow='0 6px 24px '+color+'88'
+ spawnFx(img,[{transform:'none'},{transform:'translate('+dx*.46+'px,'+(dy*.46-42)+'px) rotate('+angle+'deg) scale(1.09)',offset:.23},{transform:'translate('+dx+'px,'+dy+'px) scale('+scale*.94+')',offset:.76},{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')'}],dur)
+ if(enabled('detail')&&animFactor())setTimeout(()=>{if(g?.phase==='play')burstRing(to,color,4)},dur*.8*animFactor())
 }
 function flyBacks(from,targets,n=1){
  if(!from)return
@@ -1786,9 +2129,13 @@ function burnCard(c,pt){
  burstRing(pt,'#ff6629',8)
 }
 function floatHp(i,delta){
- const el=$(`[data-player="${i}"] .avatar`)||$(`[data-player="${i}"]`);if(!el)return
+ const el=$(`[data-player="${i}"] .avatar`)||$(`[data-player="${i}"]`);if(!el||!animFactor())return
+ const strength=Math.min(1,Math.abs(delta)/8)
+ el.animate([{filter:'brightness(1)'},{filter:'brightness(1.6) drop-shadow(0 0 15px '+(delta<0?'#ff365a':'#4affbb')+')',scale:String(1.06+.13*strength)},{filter:'brightness(1)',scale:'1'}],{duration:(440+230*strength)*animFactor()})
  const r=el.getBoundingClientRect(),tip=document.createElement('span')
  tip.className='hpchange';tip.style.cssText='left:'+(r.left+r.width/2)+'px;top:'+(r.top+16)+'px;color:'+(delta>0?'#87ffd0':'#ff5f74')
+ tip.style.fontSize=(26+strength*22)+'px'
+ tip.style.top=Math.max(100,r.top+35)+'px'
  tip.textContent=(delta>0?'+':'')+delta+' ♥';document.body.append(tip);setTimeout(()=>tip.remove(),1280)
  if(delta<0){
   const wrap=$(`[data-player="${i}"]`)
@@ -1805,6 +2152,7 @@ function showDice(a,b,doubles){
  box.className=doubles?'is-double':''
  box.innerHTML=dieHtml(a)+dieHtml(b)+'<div class="dice-meta"><b>'+(a+b)+'</b><span>'+(doubles?'ДУБЛЬ!':(a+' + '+b))+'</span></div>'
  box.hidden=false
+ ;[...box.children].slice(0,2).forEach((el,i)=>el.animate([{translate:(i?65:-65)+'px -62px',rotate:(i?160:-160)+'deg'},{translate:'0 0',rotate:'0deg',offset:.55},{translate:'0 -16px',offset:.76},{translate:'0 0'}],{duration:590*animFactor()}))
  box.animate([{transform:'translateX(-50%) scale(.7) rotate(-4deg)',opacity:0},{transform:'translateX(-50%) scale(1.06) rotate(2deg)',opacity:1,offset:.35},{transform:'translateX(-50%) scale(1)',opacity:1}],{duration:Math.max(180,420*animFactor()),easing:'ease-out'})
  clearTimeout(diceTimer);diceTimer=setTimeout(hideDice,Math.round(2400*animFactor()))
 }
@@ -1820,6 +2168,29 @@ function showReveal(kind,c,title,sub=''){
 }
 function hideReveal(){const b=$('#reveal');if(b)b.hidden=true}
 
+let deathQueue=[],deathCard=null
+function nextDeath(){
+ if(deathCard||!deathQueue.length)return
+ const ev=deathQueue.shift()
+ if(g?.phase!=='play'||!animFactor()){deathQueue=[];return}
+ const victim=g.people[ev.to],by=g.people[ev.by]
+ if(!victim)return
+ const panel=document.createElement('div')
+ panel.className='death-card'
+ deathCard=panel
+ const token=ev.token==null?'':skull(ev.token)
+ panel.innerHTML='<div><b>'+esc(victim.name)+'</b><p>'+(by?'Убийца · '+esc(by.name):'Колдун погиб')+'</p><small>'+(ev.token===-1?'Закрытый секретик':ev.token!=null?'Жетон дохлого колдуна':'')+'</small><p class="revival"></p></div>'+token
+ $('#live').append(panel)
+ const f=animFactor()
+ panel.animate([{opacity:0,translate:'0 15px'},{opacity:1,translate:'0 0'}],{duration:240*f})
+ setTimeout(()=>{panel.querySelector('.revival').textContent='Воскрешение · ♥ '+ev.restore},800*f)
+ let timer
+ const finish=()=>{clearTimeout(timer);panel.remove();if(deathCard===panel){deathCard=null;nextDeath()}}
+ panel.onpointerenter=()=>clearTimeout(timer)
+ panel.onpointerleave=()=>timer=setTimeout(finish,850*f)
+ panel.onclick=finish
+ timer=setTimeout(finish,2500*f)
+}
 function processFx(game){
  if(!game?.fx)return
  if(seenFx===null){seenFx=game.fxSeq||0;return}
@@ -1847,6 +2218,7 @@ function processFx(game){
    if(!g||g.phase!=='play')return
    switch(ev.t){
     case 'play': {
+     dramaticPlay(ev)
      AudioFX.play('card')
      const fromR=ev.who===p.i?takePrevRect(snap,'hand',ev.c):null
      const from=ptOf(fromR)||(ev.who===p.i?(livePt('#hand')||ptOf(snap?.handZone)):playerPt(ev.who,snap))
@@ -1864,7 +2236,7 @@ function processFx(game){
      const from=ptOf(fromR)||playerPt(ev.who,snap)
      let to=null
      if(ev.dest==='played')to=livePt('#played')||ptOf(snap?.playedZone)
-     else if(ev.who===p.i)to=ev.dest==='deck'?(livePt('.stack.left .card')||ptOf(snap?.deck)):(livePt('#trash')||ptOf(snap?.trash))
+     else if(ev.who===p.i)to=ev.dest==='hand'?livePt('#hand'):ev.dest==='deck'?(livePt('.stack.left .card')||ptOf(snap?.deck)):(livePt('#trash')||ptOf(snap?.trash))
      if(!to)to=playerPt(ev.who,snap)
      flyCard(ev.c,from,to,360,fromR?Math.round(fromR.h):150,ev.dest==='played'?160:120)
      if(ev.from==='legend'){AudioFX.play('legend');burstRing(from,'#ffcb47',14);burstRing(to,'#ffcb47',10);showReveal('legend',ev.c,'ЛЕГЕНДА КУПЛЕНА!',g.people[ev.who]?.name||'')}
@@ -1910,8 +2282,11 @@ function processFx(game){
      break
     }
     case 'damage':
-     AudioFX.play('hit')
-     if(ev.n>0)floatHp(ev.to,-ev.n)
+     if(ev.n>0){
+      if(enabled('scream'))AudioFX.scream()
+      else AudioFX.play('hit')
+      floatHp(ev.to,-ev.n)
+     }
      break
     case 'heal':
      AudioFX.play('heal')
@@ -1919,6 +2294,11 @@ function processFx(game){
      break
     case 'death': {
      AudioFX.play('death')
+     const revive=fresh.slice(idx+1).find(x=>x.t==='revive'&&x.to===ev.to)
+     if(revive&&f){
+      deathQueue.push({...ev,restore:revive.hp});nextDeath()
+      $('[data-player="'+ev.to+'"] .avatar')?.animate([{filter:'grayscale(1)',scale:'.82'},{filter:'grayscale(1)',offset:.62},{filter:'brightness(2)'},{filter:'none',scale:'1'}],{duration:1250*f})
+     }
      const pt=playerPt(ev.to,snap),sk=document.createElement('div');sk.className='fx-skull';sk.textContent='💀'
      Object.assign(sk.style,{left:pt.x+'px',top:pt.y+'px'})
      spawnFx(sk,[{transform:'translate(-50%,-50%) scale(.4)',opacity:0},{transform:'translate(-50%,-50%) scale(1.3)',opacity:1,offset:.3},{transform:'translate(-50%,-65%) scale(1.1)',opacity:0}],850)
@@ -1989,12 +2369,12 @@ function drawAimArrow(tx,ty,hoveredPlayer=null){
  const ang=Math.atan2(ty-my,tx-mx),len=22
  const ax1=tx-len*Math.cos(ang-0.42),ay1=ty-len*Math.sin(ang-0.42)
  const ax2=tx-len*Math.cos(ang+0.42),ay2=ty-len*Math.sin(ang+0.42)
- const col=hoveredPlayer!=null?'#ffd066':'#ff5f6e'
+ const col=hoveredPlayer!=null?'#ff3656':'#ff5f6e'
  svg.innerHTML='<path d="M '+st.x+' '+st.y+' Q '+mx+' '+my+' '+tx+' '+ty+'" fill="none" stroke="'+col+'55" stroke-width="14" stroke-linecap="round"/><path d="M '+st.x+' '+st.y+' Q '+mx+' '+my+' '+tx+' '+ty+'" fill="none" stroke="'+col+'" stroke-width="5" stroke-dasharray="14 10" stroke-linecap="round"/><path d="M '+ax1+' '+ay1+' L '+tx+' '+ty+' L '+ax2+' '+ay2+'" fill="none" stroke="'+col+'" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
  if(hoveredPlayer!=null){
   const est=estimateDamage(targeting,g.people[hoveredPlayer])
   if(est){
-   badge.textContent=est.text
+   badge.textContent=(est.lethal?'☠ ':'')+est.text
    badge.className=(est.lethal?'lethal ':'')+(ty<125?'below':'')
    badge.style.left=tx+'px';badge.style.top=(ty<125?(ty+56):(ty-24))+'px'
    badge.hidden=false
@@ -2027,7 +2407,7 @@ addEventListener('resize',resizeTable)
 resizeTable();seal()
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('Для полноэкранного режима нажми F11')}}
 function assistance(){
- panel('Управление столом','<p>Наведи курсор на карту, чтобы прочитать её. Правая кнопка мыши открывает карту крупно.</p><p>Нажми карту в руке, чтобы сыграть. Для атаки выбери подсвеченный портрет или перетащи на него карту из руки. Нажми на свой портрет, чтобы увидеть свойства, постоянки и жетоны.</p><p>Пробел — сыграть обычные знаки. Esc — закрыть окно или отменить выбор цели.</p><p>Ход '+g.round+' · В основной колоде '+g.mainCount+' · Легенд '+g.legendCount+' · Жетонов '+g.tokens+'</p>'+button('К столу','closePanel()','primary'))
+ panel('Управление столом','<p>Наведи курсор на карту, чтобы прочитать её. Правая кнопка мыши открывает карту крупно.</p><p>Нажми карту в руке, чтобы сыграть. Для атаки выбери подсвеченный портрет или перетащи на него карту из руки. Нажми на свой портрет, чтобы увидеть свойства, постоянки и жетоны.</p><p>Перетащи карту на соседнюю для сортировки, в центр для розыгрыша или с барахолки в сброс для быстрой покупки. Пробел — сыграть обычные знаки. Ctrl+Enter — завершить ход. Esc — закрыть окно или отменить выбор цели.</p><p>Ход '+g.round+' · В основной колоде '+g.mainCount+' · Легенд '+g.legendCount+' · Жетонов '+g.tokens+'</p>'+button('К столу','closePanel()','primary'))
 }
 function peek(c,url){const z=$('#zoom');z.src=url||src(c);Object.assign(z.style,{display:'block',height:'min(760px,85%)',top:'50%',left:'50%',transform:'translate(-50%,-50%)',pointerEvents:'auto',cursor:'zoom-out'});z.onclick=hideDetail;readingStatus()}
 function hideDetail(){$('#zoom').removeAttribute('style');$('#zoom').onclick=null;resumeTableAfterReading()}
@@ -2072,13 +2452,13 @@ function quickCrew(i){
 function inspectSacrifice(i){panel('Пожертвовать магангстером?',pic(1732)+'<div class="options">'+button('Отмена','closePanel()')+button('Пожертвовать','sacrifice('+i+')','primary')+'</div>')}
 function tableCard(c,action,style='',buyable=false,cl=''){
  const val=price(c)
- return '<button class="card '+cl+(buyable&&mine()&&p.power>=val?' can':'')+'" style="'+style+'" aria-label="Карта '+c+(buyable?' за '+val+' мощи':'')+'" onclick="'+(action||'inspect('+c+')')+'">'+pic(c)+(buyable?'<span class="price">'+icon('bolt')+val+'</span>':'')+'</button>'
+ return '<button class="card '+cl+(buyable&&mine()&&p.power>=val?' can':'')+'" style="'+style+'" aria-label="Карта '+c+(buyable?' за '+val+' мощи':'')+'" onclick="'+(action||'inspect('+c+')')+'">'+pic(c)+(buyable?'<span class="price '+(val<db.cost[c]?'sale':val>db.cost[c]?'tax':'')+'">'+icon('bolt')+val+'</span>':'')+'</button>'
 }
 function shop(title,id,ids,size){
- return '<div class="shop '+id+'"><div class="label">'+title+'</div><div class="row" id="'+id+'">'+Array.from({length:size},(_,i)=>ids[i]?tableCard(ids[i],'inspect('+ids[i]+',2)','',true):'<div class="vacant">'+(id==='legend'&&!g.legendCount||id==='magic'?'Пусто':'В начале хода')+'</div>').join('')+'</div></div>'
+ return '<div class="shop '+id+'"><div class="label">'+title+'<small>· '+({market:g.mainCount,legend:g.legendCount,magic:g.magic})[id]+'</small></div><div class="row" id="'+id+'">'+Array.from({length:size},(_,i)=>ids[i]?tableCard(ids[i],'shopClick('+ids[i]+')','',true):'<div class="vacant">'+(id==='legend'&&!g.legendCount||id==='magic'?'Пусто':'В начале хода')+'</div>').join('')+'</div></div>'
 }
 function stats(x,self){
- const crew=!self&&g.dlc&&x.crew?.length?'<span class="stat crew-count" title="'+esc('Магангстеры · '+x.crew.map((c,i)=>cardLabel(c)+(x.used?.includes(i)?' ✓':'')).join(', '))+'" aria-label="Магангстеры · '+x.crew.length+'">'+icon('crew')+x.crew.length+'</span>':''
+ const crew=g.dlc&&x.crew?.length?'<span class="stat crew-count" title="'+esc('Магангстеры · '+x.crew.map((c,i)=>cardLabel(c)+(x.used?.includes(i)?' ✓':'')).join(', '))+'" aria-label="Магангстеры · '+x.crew.length+'">'+icon('crew')+x.crew.length+'</span>':''
  return '<div class="stats'+(crew&&[x.hp,x.handCount,x.skulls.length,x.crew.length].filter(v=>v>=10).length>2?' dense':'')+'">'+stat('heart',x.hp,'hp')+stat('cards',x.handCount)+stat('skull',x.skulls.length)+crew+'</div>'
 }
 const rlyehText='Р’льех · Уничтоженные карты владельца Ктулху попадают в сброс выбранного врага.'
@@ -2100,7 +2480,7 @@ function side(){
  let content='',action='',title='',extra=''
  if(g.dlc&&p.gang){
   const n=p.crew.length
-  title=icon('crew')+'Магангстеры · '+n
+  title=icon('crew')+' Магангстеры · '+(n-p.used.length)+'/'+n
   content=n?p.crew.map(crewButton).join(''):tableCard(p.gang,'gang()')
   action=button('Притон и призыв','gang()','sub')
   if(canSummonHint())action=button('Призвать из притона','gang()','btn-summon')
@@ -2133,7 +2513,7 @@ function instruction(){
   const wait=(d.waiting||[d.to]).map(i=>esc(g.people[i].name)).join(', ')
   return (d.kind==='defense'?'Выбирает защиту · ':d.kind==='sealed'?'Ждём ответ · ':'Принимает решение · ')+wait
  }
- if(g.drafting)return active?button('Выбери банду ›','promptAction(true)'):'Выбирает банду · '+esc(g.people[g.turn].name)
+ if(g.drafting)return active?button('Выбери банду ›','promptAction(true)'):button('Изучить банды · выбирает '+esc(g.people[g.turn].name),'browseGangs()')
  if(g.choice)return active?'Выбери карту в руке для сброса':'Игрок выбирает карту для сброса'
  if(!active){
   const last=g.log.find(x=>x.round===g.round&&x.who===g.turn&&['play','buy','summon'].includes(x.k))
@@ -2143,6 +2523,44 @@ function instruction(){
  if(targeting)return button('Выбери цель · '+esc(cardLabel(targeting.c))+'　×','cancelAim()')
  let n=p.hand.filter(c=>c===36001).length
  return n?button('Сыграть знаки　'+icon('bolt','amber')+' +'+n,'allSigns()'):canSummonHint()?button('Призвать магангстера ›','gang()'):p.hand.length?'Сыграй карту или купи новую':'Купи карту или заверши ход'
+}
+let lastPower=null,lastMarket=[],lastLegend=null
+function animateTable(active,fresh){
+ const own=active.i===p.i,f=animFactor(),power=$('.turnbox .power b')
+ surface.classList.toggle('my-move',own)
+ surface.classList.toggle('last-move',isLastTurn())
+ const changedLegend=lastLegend&&lastLegend!==g.legend
+ const prev=lastMarket
+ lastMarket=g.market.slice();lastLegend=g.legend
+ if(f&&changedLegend&&g.legend){
+  $('#legend .card')?.animate([{rotate:'-7deg',scale:'.75',filter:'brightness(2)'},{scale:'1.06',offset:.65},{scale:'1',rotate:'0deg',filter:'none'}],{duration:660*f})
+  burstRing(livePt('#legend .card'),'#ffcb47',14)
+  if(g.legendCount===1)toast('Осталась последняя легенда!')
+ }
+ if(f&&prev.length)$('#market').querySelectorAll('.card,.vacant').forEach((el,i)=>{
+  if(prev[i]!==g.market[i])el.animate([{opacity:0,translate:'0 -14px'},{opacity:1,translate:'0 0'}],{duration:330*f})
+ })
+ const change=lastPower===null||fresh?0:active.power-lastPower
+ lastPower=active.power
+ if(!f)return
+ if(change){
+  power.animate([{scale:'1'},{scale:'1.38',offset:.32},{scale:'.93',offset:.7},{scale:'1'}],{duration:380*f})
+  const note=document.createElement('span')
+  note.className='power-change';note.textContent=(change>0?'+':'')+change
+  note.style.color=change>0?'#ffce67':'#ff829c'
+  power.parentNode.append(note)
+  note.animate([{translate:'0 8px'},{translate:'0 -28px',opacity:0}],{duration:800*f}).onfinish=()=>note.remove()
+  const legend=g.legend
+  if(own&&legend&&active.power>=price(legend)&&active.power-change<price(legend))$('#legend .card')?.animate([{filter:'brightness(1)'},{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:700*f})
+ }
+ for(const x of g.people){
+  const before=previousHealth?.[x.i],bar=$('[data-player="'+x.i+'"] .meter div')
+  if(bar&&before!=null&&before!==x.hp)bar.animate([{width:Math.max(0,Math.min(100,before*4))+'%'},{width:bar.style.width}],{duration:540*f,easing:'ease-out'})
+ }
+ if(fresh){
+  const ring=$('#seal').getAnimations()[0]
+  if(ring){ring.updatePlaybackRate(3);setTimeout(()=>ring.updatePlaybackRate(1),680*f)}
+ }
 }
 function drawTable(){
  const active=g.people[g.turn],own=active.i===p.i
@@ -2174,16 +2592,18 @@ function drawTable(){
  if(!targeting)clearAimArrow()
  const pingHtml=!room.local&&pingMs!=null?'<span id="pingIndicator" class="ping '+(pingMs<80?'':pingMs<200?'mid':'slow')+'"><i></i>'+pingMs+' мс</span>':'<span id="pingIndicator"></span>'
  const devBtn=room.dev&&room.host&&g.phase==='play'?tool('dev','Режим разработчика (--local)','devPanel()','devBtn','dev-btn'):''
- $('#live').innerHTML='<header><div class="brand"><h1>Крутагидон</h1><small>'+(g.dlc?'Братство конца':'Базовая игра')+'</small></div><div class="flex">'+playerOrder.map(x=>person(x)).join('')+'</div><div class="tools"><div class="flex">'+pingHtml+devBtn+tool(isMuted()?'mute':'sound',isMuted()?'Включить звук':'Выключить звук','toggleMute()','soundBtn',isMuted()?'muted':'')+tool('log','Партия','settings()','finish')+tool('full','На весь экран','fullscreen()')+tool('help','Управление','assistance()')+'</div><div class="meta-line"><span>Ход '+g.round+' · Жетоны '+g.tokens+(g.initialTokens?'/'+g.initialTokens:'')+(g.dlc&&g.people.some(t=>t.gang===1700)&&g.contracts!=null?' · Контракты '+g.contracts:'')+'</span></div></div></header>'+
+ $('#live').innerHTML='<header><div class="brand"><h1>Крутагидон</h1><small>'+(g.dlc?'Братство конца':'Базовая игра')+'</small></div><div class="flex">'+playerOrder.map(x=>person(x)).join('')+'</div><div class="tools"><div class="flex">'+pingHtml+devBtn+tool(isMuted()?'mute':'sound',isMuted()?'Включить звук':'Выключить звук','toggleMute()','soundBtn',isMuted()?'muted':'')+tool('log','Партия','settings()','finish')+tool('full','На весь экран','fullscreen()')+tool('help','Правила и карты','guide()')+'</div><div class="meta-line"><span>Ход '+g.round+' · Жетоны '+g.tokens+(g.initialTokens?'/'+g.initialTokens:'')+(g.dlc&&g.people.some(t=>t.gang===1700)&&g.contracts!=null?' · Контракты '+g.contracts:'')+'</span></div></div></header>'+
  '<div id="shops">'+shop(icon('crown')+'Легенда','legend',[g.legend],1)+shop('Барахолка','market',g.market,5)+shop('Шальная магия','magic',[g.magic?36005:null],1)+'</div>'+
  '<div id="mid"><div class="feed"><h3>'+icon('log')+'Ход партии<button onclick="journal()">Все события ›</button></h3>'+g.log.slice(0,4).reverse().map(eventLine).join('')+'</div>'+
- '<div class="center"><div id="played" class="row played">'+face.map((c,i)=>tableCard(c,'','--r:'+Math.max(-3,Math.min(3,(i-(face.length-1)/2)*2))+'deg;margin-inline:'+Math.min(7,(915/face.length-123)/2)+'px')).join('')+'</div>'+(face.length?'':announcement)+caption+'</div>'+
- '<div class="turnbox"><h2>'+panelTitle+'</h2><div class="power flex">'+icon('bolt')+'Мощь <b>'+active.power+'</b></div><button id="end" class="btn" onclick="'+(respond?'promptAction(true)':'endTurn()')+'" '+(move||respond?'':'disabled')+'>'+(respond?answerLabel:move?'Завершить ход '+icon('arrow'):own?'Ждём решения':'Чужой ход')+'</button></div></div>'+
+ '<div class="center"><div id="played" class="row played">'+face.map((c,i)=>tableCard(c,'','--r:'+Math.max(-3,Math.min(3,(i-(face.length-1)/2)*2))+'deg;margin-inline:'+Math.min(7,(845/face.length-142)/2)+'px')).join('')+'</div>'+(face.length?'':announcement)+caption+'</div>'+
+ '<div class="turnbox"><h2>'+panelTitle+'</h2><div class="power flex">'+icon('bolt')+'Мощь <b>'+active.power+'</b></div><button id="end" class="btn" onclick="'+(respond?'promptAction(true)':'endTurn()')+'" '+(move||respond?'':'disabled')+'>'+(respond?answerLabel:move?'Завершить ход '+icon('arrow'):own?'Ждём решения':'Чужой ход')+'</button><small>Ход '+g.round+'　 ·　 Жетоны '+g.tokens+' / '+g.initialTokens+'</small></div></div>'+
  '<div id="lower">'+person(p,true)+'<div class="stack left"><button class="card" onclick="field()"><img src="Карты/Рубашки/Общая.png"></button>Колода · '+p.deckCount+'</div><div class="stack right"><button id="trash" class="card" onclick="showPile()">'+(p.discard.length?pic(p.discard.at(-1)):'↺')+'</button>Сброс · '+p.discard.length+'</div>'+
- '<div id="hand">'+p.hand.map((c,i)=>{const a=(i-(p.hand.length-1)/2)*Math.min(1,4/Math.max(1,p.hand.length-1));return tableCard(c,'cardInHand('+i+')','--y:'+a*a*3+'px;--r:'+a*3.1+'deg;--m:'+Math.min(-3,493/p.hand.length-87)+'px',false,targeting?.action==='play'&&targeting.k===i?'selected':'')}).join('')+'</div>'+
+ '<div id="hand">'+orderedHand().map(({c,k},i)=>{const a=(i-(p.hand.length-1)/2)*Math.min(1,4/Math.max(1,p.hand.length-1));return tableCard(c,'cardInHand('+k+')','--y:'+a*a*1.6+'px;--r:'+a*2.15+'deg;--m:'+Math.min(-3,422/p.hand.length-81)+'px',false,targeting?.action==='play'&&targeting.k===k?'selected':'')}).join('')+'</div>'+
  side()+turnRibbon(active)+'</div>'
- for(const el of surface.querySelectorAll('#hand .card'))el.draggable=true
+ for(const el of surface.querySelectorAll('#hand .card,#shops .card'))el.draggable=enabled('drag')
+ if(move&&!endHints().length)$('#end').classList.add('done')
  if(fresh){
+  turnIntro(active)
   if(animFactor()>0)$('#turn')?.animate([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],{duration:280})
   if(!readingOpen()){hideDetail();clearTimeout(zoomDelay)}
   if(animFactor()>0){
@@ -2191,6 +2611,7 @@ function drawTable(){
    $('.current .avatar')?.animate([{filter:'brightness(1)'},{filter:'brightness(1.65)'},{filter:'brightness(1)'}],{duration:Math.round(740*animFactor())})
   }
  }
+ animateTable(active,fresh)
  previousHealth=g.people.map(x=>x.hp)
 }
 function showTable(retainReading=false){
@@ -2202,26 +2623,237 @@ function showTable(retainReading=false){
  if(!retainReading&&!room.paused&&!room.offline.length)promptAction()
 }
 
-// Drag-and-drop attack from hand onto portrait.
-let dragging=null
+// Visual sorting keeps the server's hand indices intact, including duplicates.
+let dragging=null,handOrder=[],handStamp=''
 const surface=$('#arena')
+function orderedHand(){
+ const stamp=[g.startedAt,p.i,g.round].join('/')
+ if(stamp!==handStamp){handStamp=stamp;handOrder=[]}
+ const rest=p.hand.map((c,k)=>({c,k})),items=[]
+ for(const id of handOrder){
+  const pos=rest.findIndex(x=>x.c===id)
+  if(pos>=0)items.push(...rest.splice(pos,1))
+ }
+ items.push(...rest);handOrder=items.map(x=>x.c)
+ return items
+}
 surface.addEventListener('dragstart',e=>{
- const origin=e.target.closest('#hand .card')
- if(!origin||!mine()||targeting||p.hand.includes(1603)){e.preventDefault();return}
- const k=[...$('#hand').children].indexOf(origin),c=p.hand[k]
- if(!db.targets.includes(c)&&c!==36005){e.preventDefault();return}
- dragging={k,c,game:g};hideDetail();clearTimeout(zoomDelay)
+ const origin=e.target.closest('#hand .card,#shops .card')
+ if(!origin||!mine()||targeting||p.hand.includes(1603)||!enabled('drag')){e.preventDefault();return}
+ const c=+origin.querySelector('img').dataset.id,shop=!!origin.closest('#shops')
+ if(shop&&p.power<price(c)){e.preventDefault();return}
+ const pos=[...$('#hand').children].indexOf(origin),k=shop?-1:orderedHand()[pos].k
+ dragging={pos,k,c,shop,game:g};hideDetail();clearTimeout(zoomDelay)
  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(c))
- for(const el of surface.querySelectorAll('[data-player]'))if(canTarget(g.people[+el.dataset.player],dragging))el.classList.add('drop')
+ if(shop)$('#trash').classList.add('dropzone')
+ else{
+  if(!db.targets.includes(c)||c===36005)$('#played').classList.add('dropzone')
+  if(db.targets.includes(c)||c===36005)for(const el of surface.querySelectorAll('[data-player]'))if(canTarget(g.people[+el.dataset.player],dragging))el.classList.add('drop')
+ }
 })
-function stopDrag(){dragging=null;surface.querySelectorAll('.drop').forEach(el=>el.classList.remove('drop'))}
-surface.addEventListener('dragover',e=>{if(dragging&&e.target.closest('.drop'))e.preventDefault()})
+function stopDrag(){dragging=null;surface.querySelectorAll('.drop,.dropzone,.reorder').forEach(el=>el.classList.remove('drop','dropzone','reorder'))}
+surface.addEventListener('dragover',e=>{
+ if(!dragging)return
+ const dest=e.target.closest('.drop,.dropzone,#hand .card')
+ surface.querySelector('.reorder')?.classList.remove('reorder')
+ if(!dest)return
+ if(dest.closest('#hand')){if(dragging.shop)return;dest.classList.add('reorder')}
+ e.preventDefault()
+})
 surface.addEventListener('drop',e=>{
  e.preventDefault()
- const el=e.target.closest('.drop'),item=dragging;stopDrag()
- if(el&&item?.game===g&&mine()&&p.hand[item.k]===item.c)play(item.k,+el.dataset.player)
+ const el=e.target.closest('.drop,.dropzone,#hand .card'),item=dragging;stopDrag()
+ if(!el||item?.game!==g||!mine())return
+ if(item.shop){if(el.id==='trash'&&p.power>=price(item.c))buy(item.c);return}
+ if(p.hand[item.k]!==item.c)return
+ if(el.closest('#hand')){
+  const to=[...$('#hand').children].indexOf(el)
+  handOrder.splice(to,0,...handOrder.splice(item.pos,1));drawTable()
+ }else if(el.id==='played')play(item.k)
+ else if(el.dataset.player!=null&&canTarget(g.people[+el.dataset.player],item))play(item.k,+el.dataset.player)
 })
 document.addEventListener('dragend',stopDrag)
+
+// Decorative layer uses table coordinates and never intercepts input.
+function etchArena(){
+ const c=$('#etch').getContext('2d')
+ c.scale(1.2,1040/900)
+ let seed=99;function rand(){return (seed=seed*16807%2147483647)/2147483647}
+for(let i=0;i<125000;i++){c.fillStyle=i%2?'#ffdeec0b':'#05020b14';c.fillRect(rand()*1600,rand()*900,1,1)}
+for(let i=0;i<550;i++){c.fillStyle=i%3?'#fbafef68':'#ffb869cc';c.fillRect(rand()*1600,rand()*890,rand()*2.6,rand()*2.6)}
+}
+function drawShards(){
+ const source=$('#shards-left'),c=source.getContext('2d')
+ function poly(fill,...xy){c.beginPath();for(let i=0;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1]);c.closePath();c.fillStyle=fill;c.fill()}
+ // Wide bases continue beyond the clipped edge. All coordinates share one rock face.
+ c.shadowColor='#9d3cff';c.shadowBlur=22
+ function crystal(x,y,tipX,tipY,width,shade){
+  c.save();c.translate(x,y)
+  c.rotate(Math.atan2(tipX-x,y-tipY))
+  c.scale(width,Math.hypot(tipX-x,tipY-y)/134)
+  c.shadowBlur=22
+  poly('#562197',-16,0,-23,-72,0,-134,24,-74,17,0)
+  c.shadowBlur=0
+  poly('#c891ff',0,-134,-23,-72,-5,-60)
+  poly('#9043eb',0,-134,-5,-60,24,-74)
+  poly('#50209e',-5,-60,24,-74,17,0,-6,0)
+  poly('#ac56eb',-23,-72,-5,-60,-6,0,-16,0)
+  poly('#f8cfff',0,-134,-5,-60,-8,-65)
+  const tint=c.createLinearGradient(0,-134,0,0)
+  tint.addColorStop(0,'#24094c00');tint.addColorStop(1,shade)
+  poly(tint,-16,0,-23,-72,0,-134,24,-74,17,0)
+  c.restore()
+ }
+ // Match the two clusters on the market and panel rows.
+ crystal(-27,238,95,32,1.52,'#24064f70')
+ crystal(-18,276,138,173,.89,'#24064f80')
+ crystal(-12,309,57,238,.53,'#24064f75')
+ crystal(-13,591,48,489,.72,'#24064f70')
+ crystal(-9,614,54,570,.44,'#24064f80')
+ $('#shards-right').getContext('2d').drawImage(source,0,0)
+}
+drawShards()
+
+etchArena()
+const enabled=k=>getPref('arena.'+k,'on')!=='off'
+function arenaOption(k,t){
+ return '<label><input type="checkbox" '+(enabled(k)?'checked':'')+' onchange="setPref(&quot;arena.'+k+'&quot;,this.checked?&quot;on&quot;:&quot;off&quot;);syncQuality()"> '+t+'</label>'
+}
+function syncQuality(){
+ for(const el of document.querySelectorAll('#hand .card,#shops .card'))el.draggable=enabled('drag')
+ document.body.classList.toggle('low-detail',!enabled('detail'))}
+syncQuality()
+function preferences(){
+ return '<div class="prefs-line">'+[['scream','Крик при уроне'],['buy','Подтверждать покупку'],['drag','Перетаскивание'],['detail','Детали арены'],['motion','Переход хода']].map(x=>arenaOption(...x)).join('')+'</div><label>Напомнить перед завершением хода</label><div class="prefs-line">'+[['cards','Карты'],['money','Покупки'],['abilities','Способности']].map(x=>arenaOption(...x)).join('')+'</div>'
+}
+surface.addEventListener('pointermove',ev=>{
+ const el=ev.target.closest('#hand .card')
+ if(!el||dragging||!animFactor())return
+ const b=el.getBoundingClientRect()
+ el.style.setProperty('--tilt',((ev.clientX-b.left)/b.width-.5)*9+'deg')
+})
+surface.addEventListener('pointerover',ev=>{
+ const card=ev.target.closest('#shops .card')
+ if(!card||card.contains(ev.relatedTarget)||!mine())return
+ const id=Number(card.querySelector('img')?.dataset.id)
+ if(!id)return
+ const balance=p.power-price(id)
+ const hint=document.createElement('span')
+ hint.className='balance';hint.textContent=balance>=0?'Останется '+balance+' ⚡':'Не хватает '+(-balance)+' ⚡'
+ card.append(hint)
+ card.addEventListener('pointerleave',()=>hint.remove(),{once:true})
+})
+function shopClick(id){
+ if(mine()&&p.power<price(id)&&animFactor())$('#shops img[data-id="'+id+'"]')?.parentElement.querySelector('.price')?.animate([{translate:'0'},{translate:'-6px',color:'#ff536a'},{translate:'6px'},{translate:'0'}],{duration:240*animFactor()})
+ if(mine()&&!targeting&&!p.hand.includes(1603)&&p.power>=price(id)&&!enabled('buy'))buy(id)
+ else inspect(id,2)
+}
+function endHints(){
+ const out=[],hint=(zone,text)=>out.push([zone,text])
+ const left=p.hand.filter(x=>![36003,36000].includes(x)||x===36003&&p.skulls.includes(32)).length
+ if(enabled('cards')&&left)hint('#hand','Карты на руке с эффектом · '+left)
+ const buys=[...g.market,g.legend,g.magic?36005:null,p.lice?1600:null,!p.bought?p.fam:null].filter(c=>c&&price(c)<=p.power)
+ if(enabled('money')&&buys.length)hint([p.fam,1600].includes(buys[0])?'#band':'#shops','Есть доступные покупки · мощь '+p.power)
+ if(enabled('abilities')){
+  if(canSummonHint())hint('#band','Можно призвать магангстера')
+  if(p.crew.some((x,i)=>!p.used.includes(i)&&(gangCanStrike(x)||x===1723||x===1732&&g.tokens)))hint('#band','Есть готовые магангстеры')
+  if(p.usableSecrets?.length)hint('#self','Можно раскрыть секретик')
+  if(!p.bonus&&p.hp>=4&&[p.trait,p.temp,...(p.extraTraits||[])].includes(63))hint('#self','Можно потратить 4 жизни и взять карту')
+  if(p.field.includes(1638)&&!p.activated)hint('#self','Доступна атака постоянки')
+ }
+ return out
+}
+function highlightZone(id){
+ closePanel()
+ const el=$(id);if(!el)return
+ el.classList.add('pulse');setTimeout(()=>el.classList.remove('pulse'),1700)
+}
+function endTurn(){
+ if(!mine()||targeting||p.hand.includes(1603))return
+ const hints=endHints()
+ if(!hints.length)return send('end')
+ panel('Завершить ход?','<div class="warnings">'+hints.map(([zone,t])=>button(t+' ›','highlightZone(&quot;'+zone+'&quot;)')).join('')+'</div><div class="options">'+button('Продолжить ход','closePanel()','primary')+button('Завершить ход','send(&quot;end&quot;)')+'</div>','',false)
+}
+function preset(size){
+ const o=optionDraft,n=Math.max(2,room.users.length)
+ o.excluded=[];o.tokens=[15,20,25][size];o.baseTokens=[3*n,0,Math.min(20,5*n)][size];o.legendCount=[Math.max(3,9-n),0,13-n][size]
+ renderOptions()
+}
+function journalFilter(){
+ const q=$('#searchLog')?.value.toLowerCase().trim()||'',cat=$('#eventKind')?.value||'',who=$('#eventWho')?.value||''
+ return g.log.filter(l=>(!q||(formatEvent(l).m+' '+(l.c?cardLabel(l.c):'')).toLowerCase().includes(q))&&(!cat||cat.split(',').includes(l.k))&&(!who||[l.who,l.by,l.from,l.to].includes(+who)||l.msg?.includes(g.people[+who]?.name)))
+}
+function filterJournal(){
+ const list=$('.journal-list');if(!list)return
+ const entries=journalFilter();list.innerHTML=journalRows(entries);groupTurns()
+ if(reading?.journal){reading.journal.entries=entries;jumpToNewest()}
+}
+function journalTools(){
+ return '<div class="j-tools"><input id="searchLog" placeholder="Карта или событие" oninput="filterJournal()"><select id="eventKind" onchange="filterJournal()"><option value="">Все события</option><option value="dmg,death,defend,reflect,redirect">Бой</option><option value="buy">Покупки</option><option value="mayhem,group,resolved">Беспределы и легенды</option><option value="heal">Лечение</option></select><select id="eventWho" onchange="filterJournal()"><option value="">Все игроки</option>'+g.people.map(x=>'<option value="'+x.i+'">'+esc(x.name)+'</option>').join('')+'</select></div>'
+}
+function copyEvent(el){
+ const area=document.createElement('textarea')
+ area.value=el.parentNode.querySelector('.j-msg').innerText
+ document.body.append(area);area.select()
+ const ok=document.execCommand('copy');area.remove();toast(ok?'Событие скопировано':'Копирование недоступно')
+}
+function guide(){
+ panel('Правила и карты','<div class="options"><a target="_blank" rel="noopener" href="https://hobbygames.ru/download/rules/ESW_DeckBuilding_rulebook.pdf">Крутагидон · PDF</a><a target="_blank" rel="noopener" href="https://hobbygames.ru/download/rules/bratstvo-konca-pravila.pdf">Братство конца · PDF</a></div><p>База, стр. 13–14 · Владение картами, Шальная магия, беспределы. Стр. 17–18 · Уточнения по картам и жетонам.</p><p>Братство конца, стр. 6–9 · Банды, магангстеры и легенды. Стр. 10–14 · Уточнения и взаимодействия.</p><div class="options">'+button('Каталог карт','encyclopedia()','primary')+(g?button('Управление','assistance()'):'')+'</div>')
+}
+function saveResults(){
+ const file=new Blob([JSON.stringify({turns:g.round,players:g.results,events:g.log},null,2)],{type:'application/json'})
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='Крутагидон-'+g.startedAt+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+function turnIntro(active){
+ if(!enabled('motion')||!animFactor()||readingOpen()||room.paused||room.offline.length||g.decision)return
+ const node=document.createElement('div')
+ node.className='turn-intro';node.innerHTML=av(active.avatar)+'<div>'+esc(active.i===p.i?'Твой ход':active.name)+'<small>Ход '+g.round+'</small></div>'
+ $('#live').append(node)
+ node.animate([{opacity:0,transform:'translate(-50%,-40%) scale(.8)'},{opacity:1,offset:.21},{opacity:1,offset:.72},{opacity:0,transform:'translate(-50%,-60%) scale(1.04)'}],{duration:1150*animFactor(),easing:'ease-out'}).onfinish=()=>node.remove()
+}
+
+function previewEvent(el){
+ const row=el.closest('.j-row'),image=row.querySelector('img[data-id]')
+ const node=document.createElement('div')
+ node.className='local-replay'
+ node.innerHTML='<section><small>ПОВТОР СОБЫТИЯ</small>'+(image?pic(+image.dataset.id):'')+'<p>'+esc(row.querySelector('.j-msg').innerText)+'</p>'+button('К журналу','this.closest(&quot;.local-replay&quot;).remove()')+'</section>'
+ node.onclick=e=>{if(e.target===node)node.remove()}
+ board.append(node)
+ if(animFactor())node.querySelector('section').animate([{opacity:0,transform:'scale(.7) rotate(-6deg)'},{opacity:1,transform:'none'}],{duration:420*animFactor(),easing:'ease-out'})
+}
+function quickGuide(id){
+ const tips={36114:'Нет карты за 5 или больше — нет сброса и штрафного урона. База, стр. 17.',36151:rlyehText+' База, стр. 17.',36005:'Обычная карта после розыгрыша идёт в сброс владельца. Постоянка остаётся у сыгравшего. База, стр. 13.',1611:'Бесплатная легенда берётся снизу. Скидки не действуют. Братство конца, стр. 9 и 13.',1629:'Новая цель может защититься от воссозданной атаки. Братство конца, стр. 14.',1639:'Атака магангстера не позволяет забрать его или уничтожить щит. Братство конца, стр. 14.',1628:'Сначала завершается атака, затем разыгрывается ответный удар. Братство конца, стр. 14.'}
+ const text=tips[id]||gangNotes[id]
+ return text?'<p class="basic">'+esc(text)+'</p>':''
+}
+function browseGangs(){
+ if(!g.drafting)return closePanel()
+ panel('Банды · выбирает '+esc(g.people[g.turn].name),'<div class="row">'+g.gangs.map(id=>button(pic(id),'readGang('+id+')','card')).join('')+'</div>','gangpick',browseGangs)
+}
+function shuffleSeats(i){
+ if(!room.host||g)return
+ send('seats',{index:i})
+}
+function randomBand(){
+ if(!g.drafting||g.turn!==p.i)return
+ pickGang(g.gangs[Math.floor(Math.random()*g.gangs.length)])
+}
+function winnerReason(rows){
+ const [a,b]=rows
+ if(!b||a.points!==b.points)return ''
+ const text=a.legends!==b.legends?'больше легенд':a.deaths!==b.deaths?'меньше жетонов смерти':'равны все показатели'
+ return '<p>При равенстве очков — '+text+'.</p>'
+}
+function dramaticPlay(ev){
+ if(!enabled('motion')||!animFactor()||!$('#shade').hidden||reader.open)return
+ const hero=ev.c>=1611&&ev.c<=1640||ev.c>=36158&&ev.c<=36169||ev.c===36151
+ if(!hero)return
+ const box=document.createElement('div')
+ box.className='legend-stage'
+ box.innerHTML=pic(ev.c)+'<strong>'+esc(g.people[ev.who]?.name||'')+' · '+esc(cardLabel(ev.c))+'</strong>'
+ $('#live').append(box)
+ box.animate([{opacity:0,transform:'scale(.67)'},{opacity:1,offset:.29},{opacity:1,offset:.64},{opacity:0,transform:'scale(1.13)'}],{duration:1040*animFactor()}).onfinish=()=>box.remove()
+}
 
 const E=(()=>{
 'use strict'
@@ -2236,8 +2868,12 @@ function randomInt(n){
  return run.rolls[i]??(run.rolls[i]=entropy(n))
 }
 class Need{constructor(prompt){this.prompt=prompt}}
+function revealsEnemyTops(g){
+ const active=g.people[g.turn]
+ return g.phase==='play'&&!g.between&&(active?.reveal||active?.crew.includes(1736))
+}
 function refreshRevealed(g){
- if(g.phase==='play'&&!g.between&&g.people[g.turn]?.crew.includes(1736)){
+ if(revealsEnemyTops(g)){
   for(const enemy of clockwise(g,g.people[g.turn]))top(enemy)
  }
 }
@@ -2332,7 +2968,7 @@ function addStat(p,k,v=1){if(!p||!v)return;const st=(p.stat??={});st[k]=(st[k]||
 function ownTrash(g,p,c){
  if(!c)return
  fx(g,'trash',{who:p.i,c})
- if(c===36151||all(p).includes(36151)){
+ if(c===36151||rlyehOwner(g)===p.i){
  let t=target(p,g.people.filter(t=>t!==p),"Р’льех · в чей сброс положить карту?")
  t.discard.push(c);log(g,'Р’льех · сброс '+t.name,c,{k:'move',who:p.i,to:t.i})
  }else trash(g,c)
@@ -2347,11 +2983,15 @@ function trash(g,c){
 function destroy(g,p,piles=[p.hand],n=1){
  while(n--){let x=removeCard(p,'Уничтожить карту?',piles);if(!x)break;ownTrash(g,p,x)}
 }
-const hasTrait=(p,k)=>p.trait===k||p.temp===k
+// Preserve the original single temp field for saved games.
+const hasTrait=(p,k)=>p.trait===k||p.temp===k||!!p.extraTraits?.includes(k)
+function expireTraits(g){
+ for(const t of g.people){t.temp=null;t.extraTraits=null}
+}
 const types=a=>new Set(a.flatMap(c=>is(c,'item')&&is(c,'legend')?['legend','item']:[type(c)]).filter(x=>!['none','start'].includes(x)))
 const deaths=p=>p.deaths+count(p.field,36132)
 const is=(c,t)=>type(c)===t||t==='item'&&c>=1611&&c<=1640
-const permanents=(g,p)=>p.field.length+Number(g.prize===p.i)+Number(all(p).includes(36151))+p.skulls.filter(k=>[2,7,8,10,14,32,44,46,49].includes(k)).length
+const permanents=(g,p)=>p.field.length+Number(g.prize===p.i)+Number(rlyehOwner(g)===p.i)+p.skulls.filter(k=>[2,7,8,10,14,32,44,46,49].includes(k)).length
 function forgetToken(p,k){
  if(p.revealed)p.revealed=p.revealed.filter(x=>x!==k)
  if(k===35)p.secretUsed=false
@@ -3385,7 +4025,7 @@ const db=[
   },
   {
     "id": 1714,
-    "file": "Братство конца/Банды/Крысы-скейтеры с Марса/1714.png",
+    "file": "Братство конца/Банды/Королевский бобрик/1714.png",
     "copies": 4,
     "back": "Банды.png"
   },
@@ -3550,6 +4190,14 @@ const seq=(i,n)=>Array.from({length:n},(_,k)=>k+i)
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 const check=(x,m='Недопустимый ход')=>{if(!x)throw Error(m)}
 const gangs=[1700,1710,1713,1719,1726,1730,1735]
+// Card numbers are not contiguous by gang. Both the preview and the
+// physical supply use the folder of the gang's rules card in cards.json.
+const gangRosters=Object.fromEntries(gangs.map(id=>{
+ const file=db.find(c=>c.id===id).file
+ const folder=file.slice(0,file.lastIndexOf('/')+1)
+ const members=db.filter(c=>c.id!==id&&c.file.startsWith(folder))
+ return [id,members.flatMap(c=>Array(c.copies).fill(c.id))]
+}))
 const defs=[6,7,16,20,27,36,41,50].map(i=>36100+i).concat(seq(36426,12),1600,1601,1602,1628,1629,1636,1639)
 const defenseCard=c=>c===36126||defs.includes(c)
 const targets=[36006,1604,36102,36104,36111,36113,36114,36120,36123,36129,36133,36143,36160,36166,36430,1613,1615,1616,1617,1626,1627,1630,1633]
@@ -3592,7 +4240,7 @@ const deathsPenalty=3*p.deaths
 const skullsPenalty=sum(p.skulls.map(x=>({9:4,18:2,25:4*count(a,1604),45:3})[x]||0))
 const points=sum(a.map(c=>c===36126?(count(a,c)>1?5:0):c===36132?p.deaths:vp[c]||0))-deathsPenalty-skullsPenalty
 const st=p.stat||{}
-return {name:p.name,avatar:p.avatar,points,legends:l,deaths:p.deaths,kills:p.kills,breakdown:{cards:cardsVP,legends:legendsVP,weak:weakVP,deaths:-deathsPenalty,skulls:-skullsPenalty,total:points},stats:{dmgDealt:st.dmgDealt||0,dmgTaken:st.dmgTaken||0,healed:st.healedTotal||0,bought:st.cardsBought||0,maxHit:st.maxHit||0,defenses:st.defenses||0,topBuy:st.topBuy||null,deckSize:a.length},deck:a.slice().sort((x,y)=>price(y)-price(x)||x-y),legendsList:legendsArr,skulls:[...p.skulls],gang:p.gang||null}}
+return {name:p.name,avatar:p.avatar,points,legends:l,deaths:p.deaths,kills:p.kills,breakdown:{cards:cardsVP,legends:legendsVP,weak:weakVP,deaths:-deathsPenalty,skulls:-skullsPenalty,total:points},stats:{played:st.plays||0,bestTurn:st.bestTurn||0,bestRound:st.bestRound||0,dmgDealt:st.dmgDealt||0,dmgTaken:st.dmgTaken||0,healed:st.healedTotal||0,bought:st.cardsBought||0,maxHit:st.maxHit||0,defenses:st.defenses||0,topBuy:st.topBuy||null,deckSize:a.length},deck:a.slice().sort((x,y)=>price(y)-price(x)||x-y),legendsList:legendsArr,skulls:[...p.skulls],gang:p.gang||null}}
 function refill(p){
  if(p.deck.length||!p.discard.length)return
  p.deck=shuffle(p.discard.splice(0))
@@ -3628,7 +4276,12 @@ function hit(g,p,n,by,source,fromAttack=false){
  const current=g.people[g.turn]
  if(current.double&&p!==current&&!fromAttack)n*=2
  p.hp-=n;addStat(p,'dmgTaken',n)
- if(by&&by!==p){addStat(by,'dmgDealt',n);if(n>(by.stat?.maxHit||0))(by.stat??={}).maxHit=n}
+ if(by&&by!==p){addStat(by,'dmgDealt',n)
+ const st=by.stat
+ if(st.hitRound!==g.round){st.hitRound=g.round;st.roundDamage=0}
+ st.roundDamage+=n
+ if(st.roundDamage>(st.bestTurn||0)){st.bestTurn=st.roundDamage;st.bestRound=g.round}
+ if(n>(by.stat?.maxHit||0))(by.stat??={}).maxHit=n}
  log(g,p.name+' −'+n+' ♥',source||run?.source,{hp:Math.max(p.hp,0),k:'dmg',to:p.i,by:by?.i,n})
  fx(g,'damage',{to:p.i,from:by?.i??null,n,hp:Math.max(0,p.hp),c:source??null})
  if(p.hp>0)return false
@@ -3641,7 +4294,7 @@ function hit(g,p,n,by,source,fromAttack=false){
  const heldPrize=by&&g.prize===by.i&&(!run?.wave||run.wave.actor!==by.i||run.wave.held),prevPrize=g.prize
  if(by&&p!==by){by.kills++;g.prize=by.i;if(g.prize!==prevPrize)log(g,by.name+' получает главный приз');if(g.prize!==prevPrize)fx(g,'prize',{to:by.i,from:prevPrize});while(by.field.includes(36153))by.discard.push(by.field.splice(by.field.indexOf(36153),1)[0]);if(by.field.includes(1612)&&by.deaths){loseToken(by,true)}}
  p.hp=skull===4?11:20;log(g,p.name+' погиб и воскрес',undefined,{k:'death',to:p.i,by:by?.i})
- fx(g,'death',{to:p.i,by:by?.i??null});fx(g,'revive',{to:p.i,hp:p.hp})
+ fx(g,'death',{to:p.i,by:by?.i??null,token:skull==null?null:secret.includes(skull)?-1:skull});fx(g,'revive',{to:p.i,hp:p.hp})
  if(heldPrize&&by!==p&&by.crew.includes(1711)&&g.legends.length&&yes(by,'Отдать главный приз за легенду?')){const oldP=g.prize;g.prize=p.i;log(g,by.name+' отдаёт главный приз игроку '+p.name,1711);fx(g,'prize',{to:p.i,from:oldP});freeLegend(g,by)}
  if(skull!==undefined)skullEffect(g,p,skull,by)
  return true
@@ -3707,10 +4360,10 @@ const attackCards=[36006,1604,36102,36104,36105,36110,36111,36112,36113,36114,36
 function gain(g,p,c,where=p.discard,bottom=false){
  if(!c)return
  if(event(c)){log(g,'Беспредел получен вне барахолки · уничтожен без розыгрыша',c);trash(g,c);return}
- if(type(c)==='legend')for(let t of g.people)t.temp=null
+ if(type(c)==='legend')expireTraits(g)
  let active=p.i===g.turn&&!g.between
  if(active&&hasTrait(p,59)&&type(c)==='wizard')p.extra++
- if(active&&c!==1635&&p.onTop){where=p.deck;bottom=false;p.onTop--}
+ if(active&&p.onTop){where=p.deck;bottom=false;p.onTop=0}
  else if((where===p.discard||bottom)&&((p.crew.includes(1712)&&attackCards.includes(c))||(p.crew.includes(1738)&&c===36005))&&yes(p,'Положить карту на верх колоды?')){where=p.deck;bottom=false}
  if(c===1632){
   // The chest is played on acquisition, even outside the owner's turn.
@@ -3732,23 +4385,25 @@ function replayEvent(g,p,n){
  if(x){take(g.events,x);breakCard(g,x,null,0,(!p.skulls.includes(10)||!attackingEvent(x))&&yes(p,'Пропустить своё участие в беспределе?')?p:null,g.turn,p)}
 }
 function revealTops(g,p,enemies){
- const targets=[]
+ const targets=[],counters=[]
  for(const t of enemies){
-  const counter=t.counter;t.counter=false
+  if(t.counter)counters.push(t)
+  t.counter=false
   if(!guard(g,t,{from:p.i,to:t.i,c:36128}))targets.push(t)
-  if(counter)counterStrike(g,p,t)
  }
  for(const t of targets)reveal(g,t,[top(t)])
  for(const t of targets)resolve(g,{from:p.i,to:t.i,c:36128,damage:0,revealed:true})
+ for(const t of counters)counterStrike(g,p,t)
 }
 function eventAttack(g,p,x,self,caster){
  const prior=run.delegated,outer=run.wave
  run.delegated={actor:p,card:x,caster}
- if(!self&&caster)run.wave={actor:caster.i,held:g.prize===caster.i}
+ if(!self&&caster)run.wave=attackWave(g,caster)
  try{return eventEffect(g,p,x,self)}
  finally{run.delegated=prior;run.wave=outer}
 }
 function eventEffect(g,p,x,self){
+ const permanentDamage=x===36146?3*permanents(g,p):0
  if(x===36128&&!self)return revealTops(g,p,clockwise(g,p))
  const a=self?[p]:clockwise(g,p),both=a.filter(t=>self||[1,g.people.length-1].includes(Math.abs(t.i-p.i)))
  const group=[36112,36115,36118,36128,36131,36135,36145,36146,36149,36151,36167,36427,36428,36434,1614,1624]
@@ -3768,13 +4423,14 @@ function eventEffect(g,p,x,self){
  for(let t of victims){
  if(!t&&x===1615)t=target(p,a,'Вторая атака')
  if(!t||!attackCards.includes(x)||!self&&x===36118&&t.hp>=p.hp)continue
- if(self&&![36151,36160,36167].includes(x)&&guard(g,p,{from:p.i,to:p.i,c:x})){if(x===36149)heal(p,4);if(x===36114)hit(g,p,damageFor(g,p,p,5,x),p,x);continue}
+ const eligible=self&&mindTarget(x,p)
+ if(self&&![36151,36160,36167].includes(x)&&guard(g,p,{from:p.i,to:p.i,c:x})){if(x===36149)heal(p,4);if(x===36114){if(eligible)hit(g,p,damageFor(g,p,p,5,x),p,x);else mindMiss(g,p)};continue}
  if([1617,1627].includes(x)){rolledAttack(g,p,t,x);continue}
- let n=({36006:1,1604:0,36102:6,36104:5,36111:t.discard.filter(defenseCard).length*2,36112:7,36113:0,36118:5,36123:10,36131:5,36133:3,36135:4*t.discard.filter(y=>type(y)==='legend').length,36142:4,36143:Math.max(0,...t.hand.map(price)),36145:2*count([...p.played,...p.discard],36000),36146:3*permanents(g,p),36166:4,36167:1,36430:7,1613:7,1615:5,1626:1,1624:10*t.hand.filter(y=>type(y)==='legend').length})[x]||0
+ let n=({36006:1,1604:0,36102:6,36104:5,36111:t.discard.filter(defenseCard).length*2,36112:7,36113:0,36118:5,36123:10,36131:5,36133:3,36135:4*t.discard.filter(y=>type(y)==='legend').length,36142:4,36143:Math.max(0,...t.hand.map(price)),36145:2*count([...p.played,...p.discard],36000),36146:permanentDamage,36166:4,36167:1,36430:7,1613:7,1615:5,1626:1,1624:10*t.hand.filter(y=>type(y)==='legend').length})[x]||0
  if(x===36427||x===36434)n=2*[...p.field,...p.played,...p.discard].filter(y=>type(y)===(x===36427?'beast':'wizard')).length
  if(x===1638)n=6
  if(x===1604)n=price(choose(p,'Выбери карту для расчёта урона',g.turn===p.i&&!g.between?(p.thisTurn||[]):[],false,id=>price(id)+' урона'))
- if(x===36151){if(!t.hand.length)continue;const card=t.hand.splice(randomInt(t.hand.length),1)[0];n=price(card);discarded(t,card)}
+ if(x===36151&&t.hand.length){const card=t.hand.splice(randomInt(t.hand.length),1)[0];n=price(card);discarded(t,card)}
  let ok=attack(g,p,t,n,x,[36133,36149,36160,36428,1614].includes(x)?'weak':x===36115?'drop':x===36114?'discard5':x===1630?'one':'')
  if(ok&&n)dealt=true
  if(ok&&self&&x===1614&&g.tokens<=3)weak(g,p,g.weak)
@@ -3786,7 +4442,7 @@ function breakCard(g,c,only,depth=0,skip=null,start=g.turn,caster){
  if(c===36167){log(g,'У легенды нет групповой атаки',c);return}
  const source=run?.source;if(run)run.source=c
  const oldWave=run?.wave
- if(run&&caster&&!only)run.wave={actor:caster.i,held:g.prize===caster.i}
+ if(run&&caster&&!only)run.wave=attackWave(g,caster)
  const front=caster||g.people[g.turn],a=g.people
  const harm=(t,n)=>hit(g,t,n,caster)
  let piles=only?[only]:[...a.slice(start),...a.slice(0,start)].filter(p=>p!==skip)
@@ -3795,7 +4451,6 @@ function breakCard(g,c,only,depth=0,skip=null,start=g.turn,caster){
  if(skip)log(g,skip.name+' пропускает участие',c)
  const stCanceled=(c===36418||c===36419)&&!only
  const preHp=piles.map(x=>x.hp),preHi=Math.max(...preHp),preLo=Math.min(...preHp)
- const preVals=a.map(x=>sum(x.hand.map(price))),preTotals=piles.map(t=>preVals[t.i])
  if(stCanceled){
   const blocked=piles.map(p=>guard(g,p,{to:p.i,c})).some(Boolean)
   const targetIdx=c===36418?(g.turn+a.length-1)%a.length:(g.turn+1)%a.length
@@ -3834,14 +4489,16 @@ function breakCard(g,c,only,depth=0,skip=null,start=g.turn,caster){
  for(const [t,n] of offered)harm(t,n)
  }
 
- const health=piles.map(x=>x.hp),hi=preHi,lo=preLo,values=preVals,totals=preTotals
+ // E compares the hands of participants after all defenses, before any penalties.
+ const health=piles.map(x=>x.hp),hi=preHi,lo=preLo
+ const values=a.map(x=>sum(x.hand.map(price))),totals=piles.map(t=>values[t.i])
  for(const p of piles){
  let h=p.hp,v=values[p.i],hand=p.hand
  switch(c){
  case 36400:if(yes(p,'Сбросить руку и взять две карты вместо вялой палочки?')){discardAll(p,hand.splice(0));draw(p,2)}else weak(g,p);break
  case 36402:case 36411:case 36416:case 36422:break
- case 36403:while(p.hp>=4&&hand.length){let x=choose(p,'Потратить 4 жизни и уничтожить карту?',hand,true);if(!x)break;ownTrash(g,p,take(hand,x));if(hit(g,p,4,p,c,true))break};break
- case 36409:if(g.main.length&&yes(p,'Получить карту из основной колоды и уничтожить верхнюю свою?')){gain(g,p,g.main.pop());if(top(p))ownTrash(g,p,p.deck.pop())};break
+ case 36403:while(p.hp>=4&&hand.length){let x=choose(p,'Потратить 4 жизни и уничтожить карту?',hand,true);if(!x)break;ownTrash(g,p,take(hand,x));if(hit(g,p,4,null,c,true))break};break
+ case 36409:if(g.main.length&&yes(p,'Получить карту из основной колоды и уничтожить верхнюю свою?')){const card=g.main.pop();gain(g,p,card);if(!event(card)&&top(p))ownTrash(g,p,p.deck.pop())};break
  case 36410:{let x=choose(p,'Уничтожить самую дорогую карту и накрутить 13 жизней?',hand.filter(y=>price(y)===Math.max(...hand.map(price))),true);if(x){ownTrash(g,p,take(hand,x));heal(p,13)}};break
  case 36412:{let x=removeCard(p,'Уничтожить карту и взять карты за её ПО?',[hand,p.discard]);if(x){ownTrash(g,p,x);for(let n=[36126,36132].includes(x)?3:vp[x];n>0&&g.main.length;n--)gain(g,p,g.main.pop(),hand)}};break
  case 36414:{const cards=[...hand];reveal(g,p,cards);for(const x of cards)if(hand.includes(x)&&attackCards.includes(x))eventAttack(g,p,x,true,caster)}break
@@ -3876,7 +4533,7 @@ function breakCard(g,c,only,depth=0,skip=null,start=g.turn,caster){
  case 1607:if(h===lo)summon(p);break
  case 1606:if(p.hide.length&&yes(p,"Свести жизни к 10 и призвать магангстера?")){p.hp=10;summon(p)}break
  case 1608:if(g.legends.length&&yes(p,"Бросить кубики и рискнуть жизнями ради легенды?")){let n=roll(g,p);if(!harm(p,n*(g.doubles?2:1)))freeLegend(g,p)}break
- case 1609:{let x=choose(p,'Передать карту за легенду?',hand.filter(x=>price(x)>0),true);if(x){target(p,a.filter(t=>t!==p),'Кому отдать карту?').hand.push(take(hand,x));freeLegend(g,p)}};break
+ case 1609:{const recipients=piles.filter(t=>t!==p);if(!recipients.length)break;let x=choose(p,'Передать карту за легенду?',hand.filter(x=>price(x)>0),true);if(x){target(p,recipients,'Кому отдать карту?').hand.push(take(hand,x));freeLegend(g,p)}};break
  case 1610:break
  default:throw Error('Неизвестный эффект '+c)
  }
@@ -3949,9 +4606,13 @@ function summonOne(p,c){
 // The target declares defence before dice or the top card are revealed.
 // One multi-target attack cannot earn the prize on its first kill and
 // spend it on the next. A separate attack (including a repeat) starts anew.
+// One group attack keeps its modifiers even when its first kill moves the Arena.
+function attackWave(g,p){
+ return {actor:p.i,held:g.prize===p.i,arenas:count(p.field,36153)}
+}
 function wave(g,p,targets,applyOne){
  const outer=run?.wave
- if(run)run.wave={actor:p.i,held:g.prize===p.i}
+ if(run)run.wave=attackWave(g,p)
  try{return targets.map(applyOne)}finally{if(run)run.wave=outer}
 }
 function counterStrike(g,p,q){
@@ -4066,7 +4727,7 @@ function repeatEffect(g,p,t,a){
 function damageFor(g,p,q,n,c,preview=false){
  if(!n)return 0
  const active=g.people[g.turn]
- const doubles=count(p.field,36153)+Number(!!active.double&&active!==q)
+ const doubles=(run?.wave?.actor===p.i?run.wave.arenas:count(p.field,36153))+Number(!!active.double&&active!==q)
   +Number(gangAttacks.includes(c)&&p.crew.includes(1718))
   +Number(c===1604&&p!==q&&(p.skulls.includes(46)||q.skulls.includes(46)))
  const bonus=c===36006&&q.skulls.includes(2)?3:0
@@ -4081,12 +4742,15 @@ function damageFor(g,p,q,n,c,preview=false){
  if(preview)return values.length===1?values[0]:null
  return values[ask(p,'Порядок постоянных эффектов · '+q.name,values.map(x=>({label:x+' урона'})),c)]
 }
+function mindTarget(c,p){return c===36114&&p.hand.some(x=>price(x)>=5)}
+function mindMiss(g,p){log(g,p.name+' · «Надмозг» — нет карт стоимостью 5 или больше. Без сброса и урона.',36114)}
 function attackEffect(g,p,q,n,c,kind,extra,declaredAlready){
+ const eligible=mindTarget(c,q)
  let a={to:q.i,from:p.i,base:n,damage:c===1709?n:damageFor(g,p,q,n,c,true),c,kind,extra}
  if(!declaredAlready)fx(g,'attack',{from:p.i,to:q.i,c,n:[36113,36143,1624,1708].includes(c)?null:a.damage})
  if(!declaredAlready&&![36151,36160,36167].includes(c)&&p!==q&&guard(g,q,a)){
   if(c===36149)heal(p,4)
-  if(c===36114)hit(g,q,damageFor(g,p,q,5,c),p,c)
+  if(c===36114){if(eligible)hit(g,q,damageFor(g,p,q,5,c),p,c);else mindMiss(g,q)}
   return false
  }
  resolve(g,a)
@@ -4129,7 +4793,10 @@ function resolve(g,a){
  if(a.kind==='drop')discard(q,c===1703?2:1,x=>c!==1703||x!==1603)
  if(a.kind==='random'&&q.hand.length){const x=q.hand.splice(randomInt(q.hand.length),1)[0];discarded(q,x);a.damage=damageFor(g,source,victim,price(x),c)}
  if(a.kind==='one')q.hp=1
- if(a.kind==='discard5')discard(q,1,x=>price(x)>=5)
+ if(a.kind==='discard5'){
+  if(!mindTarget(c,q))mindMiss(g,q)
+  else {discard(q,1,x=>price(x)>=5);log(g,q.name+' · «Надмозг» — сброшена карта стоимостью 5 или больше.',36114)}
+ }
  if(c===36128&&!a.revealed&&top(q))log(g,q.name+' · раскрывает',top(q))
  if(c===36128&&top(q)&&ask(p,q.name+' · сбросить верхнюю карту?',[{label:'Оставить'},{card:top(q),label:'Сбросить'}],c))discarded(q,q.deck.pop())
  if(c===36129&&!a.reflected&&p!==q){let x=removeCard(p,'Отдай карту за 0',[p.hand,p.discard],false,x=>!price(x));if(x)q.hand.push(x)}
@@ -4277,7 +4944,7 @@ function apply(g,p,c,q,borrow=false){
   break
  }
  case 1604:{const lbl=id=>{const base=price(id),fin=damageFor(g,p,q,base,c,true);return fin!=null&&fin!==base?base+' → '+fin+' урона':base+' урона'};atk(price(choose(p,'Выбери карту для расчёта урона',[...p.thisTurn,c],false,lbl)));break}
- case 36100:p.onTop=(Number(p.onTop)||0)+1;break
+ case 36100:p.onTop=1;break
  case 36101:if(deaths(p)>=3)draw(p,3);else p.power+=2;break
  case 36102:check(both.includes(q),'Выбери соседа');draw(p);atk(6);break
  case 36104:atk(5);break
@@ -4298,7 +4965,7 @@ function apply(g,p,c,q,borrow=false){
  case 36121:if(g.turn===p.i&&!g.between&&p.actions===1){discardAll(p,p.hand.splice(0));draw(p,4)}break
  case 36122:draw(p);heal(p,2);break
  case 36123:draw(p);atk(10);break
- case 36124:p.power+=Math.max(0,5-deaths(p));break
+ case 36124:p.power+=5-deaths(p);break
  case 36125:{draw(p,2);let x=choose(p,'Сбрось карту для лечения',p.hand);if(x){
  discarded(p,take(p.hand,x));heal(p,price(x))
  if(p.hp===25&&p.deaths){g.bag.push(loseToken(p));shuffle(g.bag);g.tokens++}
@@ -4322,10 +4989,14 @@ function apply(g,p,c,q,borrow=false){
  case 36143:atk(0);break
  case 36144:if(top(p)&&ask(p,'Верхняя карта колоды',[{card:top(p),label:'Оставить'},{card:top(p),label:'Уничтожить'}]))ownTrash(g,p,p.deck.pop());break
  case 36145:{let n=count([...bin,...played],36000);if(!wave(g,p,enemies,t=>atk(2*n,t)).some(Boolean)||!n)draw(p)};break
- case 36146:wave(g,p,enemies,t=>atk(3*permanents(g,p),t));break
+ case 36146:{const n=3*permanents(g,p);wave(g,p,enemies,t=>atk(n,t));break}
  case 36148:draw(p,2);break
  case 36149:case 36428:case 1614:{let ok=wave(g,p,enemies,t=>atk(0,t,'weak')).every(Boolean);if(ok&&c===1614&&g.tokens<=3)for(let i=0;g.weak;i++)weak(g,enemies[i%enemies.length]);break}
- case 36151:wave(g,p,enemies,t=>{if(t.hand.length){const x=take(t.hand,t.hand[randomInt(t.hand.length)]);discarded(t,x);atk(price(x),t)}});break
+ case 36151:wave(g,p,enemies,t=>{
+  const x=t.hand.length?t.hand.splice(randomInt(t.hand.length),1)[0]:null
+  if(x)discarded(t,x)
+  atk(x?price(x):0,t)
+ });break
  case 36158:draw(p,3);hit(g,p,3);break
  case 36159:heal(p,[...p.hand,...bin,...played].filter(x=>type(x)==='start').length);break
  case 36160:atk(0,q,'weak');break
@@ -4333,7 +5004,15 @@ function apply(g,p,c,q,borrow=false){
  case 36162:recover('item',true);break
  case 36163:if(g.events.length)replayEvent(g,p,1);break
  case 36164:recover('spell',true);break
- case 36165:{let pool=seq(58,8).filter(x=>!a.some(t=>t.trait===x||t.temp===x));if(pool.length)p.temp=shuffle(pool)[0];break}
+ case 36165:{
+  const pool=seq(58,8).filter(x=>!a.some(t=>hasTrait(t,x)))
+  if(pool.length){
+   const next=shuffle(pool)[0]
+   if(p.temp)(p.extraTraits??=[]).push(next)
+   else p.temp=next
+  }
+  break
+ }
  case 36166:atk(4);break
  case 36167:draw(p);wave(g,p,enemies,t=>atk(1,t));break
  case 36168:{
@@ -4360,13 +5039,12 @@ function apply(g,p,c,q,borrow=false){
  case 36433:{let x=choose(p,'Заменить карту барахолки?',g.market,true);if(x){trash(g,take(g.market,x));while(g.main.length){let y=g.main.pop();if(event(y))breakCard(g,y);else{g.market.push(y);break}}}};break
  case 36435:case 36437:if(bin.filter(x=>is(x,c===36435?'item':'spell')).length>=3)p.power+=3;break
  case 1611:{let n=die(),d=g.doubles
- const visible=!g.lock&&g.legends[0]
- const legend=visible===1621?1621:999
- let x=choose(p,'Бросок '+n+' · получить карту?', [...g.market,g.magic?36005:null,p.lice?1600:null,g.legends.length?legend:null,visible===1621&&g.legends.length>1?999:null].filter(y=>y&&(y===999?8:price(y))<n),true)
+ // Free gains always take the bottom legend (Brotherhood, p. 9).
+ const legend=g.legends.length===1&&!g.lock&&g.legends[0]===1621?1621:999
+ let x=choose(p,'Бросок '+n+' · получить карту?', [...g.market,g.magic?36005:null,p.lice?1600:null,g.legends.length?legend:null].filter(y=>y&&(y===999?8:price(y))<n),true)
  if(x){
   const fromLegends=x===999||x===1621
-  if(x===999)x=g.legends.pop()
-  else if(x===1621){g.legends.shift();g.lock=true}
+  if(fromLegends)x=g.legends.pop()
   else if(x===36005)g.magic--
   else if(x===1600)p.lice--
   else take(g.market,x)
@@ -4492,7 +5170,9 @@ function perform(g,i,m){
  if(g.dlc&&!p.gang){
  check(m.action==='gang'&&g.gangs.includes(m.id),'Сначала выбери банду')
  p.gang=m.id;g.gangs.splice(g.gangs.indexOf(m.id),1)
- p.hide=db.filter(x=>x.id>m.id&&x.id<(gangs[gangs.indexOf(m.id)+1]||1741)).flatMap(x=>Array(x.copies).fill(x.id));if(p.gang===1713)p.lice=3;if(p.gang===1730)summon(p,1732)
+ p.hide=[...gangRosters[m.id]]
+ if(p.gang===1713)p.lice=3
+ if(p.gang===1730)summon(p,1732)
  if(g.drafting){
  log(g,p.name+' · выбор банды',m.id)
  g.turn=(g.turn+1)%g.people.length
@@ -4509,13 +5189,13 @@ function perform(g,i,m){
  case 'secret':{
  let k=m.id;check([26,33,37].includes(k)&&p.skulls.includes(k)&&!(p.revealed||[]).includes(k))
  let c=choose(p,'Получи карту с барахолки',secretOptions(g,k));check(c,'Подходящей карты на барахолке нет');gain(g,p,take(g.market,c),hasTrait(p,58)&&price(c)<=4?p.deck:p.discard);(p.revealed??=[]).push(k);log(g,p.name+' · секретик',c);break}
- case 'trait':check(hasTrait(p,63)&&!p.bonus&&p.hp>=4,'Нужно не менее 4 жизней');p.bonus=true;hit(g,p,4);draw(p);break
+ case 'trait':check(hasTrait(p,63)&&!p.bonus&&p.hp>=4,'Нужно не менее 4 жизней');p.bonus=true;hit(g,p,4,p);draw(p);break
  case 'play':{
  check(Number.isInteger(k)&&p.hand[k])
  let c=p.hand[k];if(targets.includes(c))check(q&&(p!==q||c===36006||c===1626),'Выбери цель')
  p.hand.splice(k,1);(permanent(c)?p.field:p.played).push(c)
  const before=p.power
- log(g,p.name+' · розыгрыш',c,{k:'play',who:p.i,to:q?.i});fx(g,'play',{who:p.i,c});apply(g,p,c,q)
+ log(g,p.name+' · розыгрыш',c,{k:'play',who:p.i,to:q?.i});addStat(p,'plays');fx(g,'play',{who:p.i,c});apply(g,p,c,q)
  if(p.power!==before&&c!==36001)log(g,p.name+' · мощь '+before+' → '+p.power,c,{k:'power',who:p.i})
  break}
  case 'buy':{
@@ -4531,7 +5211,6 @@ function perform(g,i,m){
  else if(c===36005)g.magic--;else if(c===1600)p.lice--;else p.bought=true
  const buyDest=c===1632?'played':(p.onTop||(hasTrait(p,58)&&market&&price(c)<=4))?'deck':'discard'
  fx(g,'buy',{who:p.i,c,cost:n,from:buyFrom,dest:buyDest})
- if(legend)for(let t of g.people)t.temp=null
  log(g,p.name+' · покупка за '+n,c,{k:'buy',who:p.i,n,from:buyFrom})
  gain(g,p,c,hasTrait(p,58)&&market&&price(c)<=4?p.deck:p.discard);break}
  case 'summon':{
@@ -4613,9 +5292,10 @@ function view(g,i){
  }
  if(pending?.snapshot)g=pending.snapshot
  let {pending:privateState,reserve,bag,main,events,people,queue,legends,...pub}=g
- return {...pub,rlyehOwner:pending?.rlyehOwner??rlyehOwner(g),decision,summonInfo:people[i].gang?summonInfo(people[i]):undefined,prices:Object.fromEntries([...g.market,36005,g.people[i].fam,g.lock?null:g.legends[0]].filter(Boolean).map(c=>[c,payment(g,g.people[i],c)])),me:i,mainCount:main.length,legend:g.lock?null:legends[0],legendCount:legends.length,defense:queue[0],people:people.map((p,j)=>{
+ return {...pub,...(g.drafting?{gangRosters}:{}),rlyehOwner:pending?.rlyehOwner??rlyehOwner(g),decision,summonInfo:people[i].gang?summonInfo(people[i]):undefined,prices:Object.fromEntries([...g.market,36005,g.people[i].fam,g.lock?null:g.legends[0]].filter(Boolean).map(c=>[c,payment(g,g.people[i],c)])),me:i,mainCount:main.length,legend:g.lock?null:legends[0],legendCount:legends.length,defense:queue[0],people:people.map((p,j)=>{
  let {deck,hand,offers,hide,traits,skulls,...other}=p
- return {...other,topCard:(i===j?p.crew.includes(1736):((j!==g.turn&&people[g.turn]?.crew.includes(1736))||g.turn===i&&people[i].reveal))?deck.at(-1):undefined,skulls:skulls.map(k=>i===j||p.revealed?.includes(k)||!secret.includes(k)||g.phase==='end'?k:-1),deckCount:deck.length,handCount:hand.length,...(i===j?{hand,offers,hide,traits,usableSecrets:skulls.filter(k=>secretMarket[k]&&!p.revealed?.includes(k)&&secretOptions(g,k).length),ownsCthulhu:all(p).includes(36151)}:{})}
+ if(g.phase==='pick'&&i!==j)delete other.trait
+ return {...other,topCard:((i===j&&p.crew.includes(1736))||(j!==g.turn&&revealsEnemyTops(g)))?deck.at(-1):undefined,skulls:skulls.map(k=>i===j||p.revealed?.includes(k)||!secret.includes(k)||g.phase==='end'?k:-1),deckCount:deck.length,handCount:hand.length,...(i===j?{hand,offers,hide,traits,usableSecrets:skulls.filter(k=>secretMarket[k]&&!p.revealed?.includes(k)&&secretOptions(g,k).length),ownsCthulhu:all(p).includes(36151)}:{})}
  })}
 }
 const knownCardIds=new Set(db.map(x=>x.id))
@@ -4691,7 +5371,7 @@ return {db,payment,create,command,view,finish,check,targets,defs,cost,vp,gangAtt
 
 })()
 const files=Object.fromEntries(E.db.map(x=>[x.id,x.file]))
-db={...E,files,partial:[36151,36414,36416,36417,1619,1620,1625,1628,1629,1639,1721,1739,36005]}
+db={...E,files,copies:Object.fromEntries(E.db.map(x=>[x.id,x.copies])),partial:[36151,36414,36416,36417,1619,1620,1625,1628,1629,1639,1721,1739,36005]}
 let match,slot='krut.quick.v1'
 function beginQuick(){
  const name=localStorage.getItem('name')||'Игрок 1'
@@ -4737,7 +5417,7 @@ function settings(){
   button(mu?'Вкл. звук':'Выкл. звук','toggleMute()',mu?'':'active')+
   button('Тест звука','AudioFX.unlock();AudioFX.play(&quot;legend&quot;)')+
   '</div></div></div>'
- panel('Партия','<p style="margin:0 0 8px">Ты управляешь обоими игроками. Рука меняется автоматически.<br>Жетоны · '+g.tokens+'　Легенды · '+g.legendCount+'　Основная колода · '+g.mainCount+'</p>'+grid+'<div class="options">'+button('Новая партия','newRound()')+button('Каталог карт','encyclopedia()')+button('Продолжить','closePanel()','primary')+'</div>')
+ panel('Партия','<p style="margin:0 0 8px">Ты управляешь обоими игроками. Рука меняется автоматически.<br>Жетоны · '+g.tokens+'　Легенды · '+g.legendCount+'　Основная колода · '+g.mainCount+'</p>'+grid+preferences()+'<div class="options">'+button('Новая партия','newRound()')+button('Каталог карт','encyclopedia()')+button('Продолжить','closePanel()','primary')+'</div>')
 }
 try{match=JSON.parse(localStorage.getItem(slot))}catch{}
 if(match)show();else beginQuick()
