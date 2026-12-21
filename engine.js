@@ -230,7 +230,7 @@ function create(users,opts={}){
  let dlc=!!opts.dlc,fams=shuffle([...seq(36426,12),...(dlc?[1601,1602]:[])])
  let traits=shuffle(seq(58,8));let main=shuffle(db.filter(x=>x.id>=36100&&x.id<36158||event(x.id)&&(dlc||x.id>=36400)).flatMap(x=>Array(x.copies).fill(x.id)))
  let legends=dlc?[1621,...shuffle(seq(1611,30).filter(c=>c!==1621&&!excluded.has(c)))]:[36167,...shuffle(seq(36158,12).filter(c=>c!==36167)).slice(0,legendCount-1)]
- const g={dlc,bag:shuffle(dlc?seq(20,30):seq(0,20)).slice(0,supply),main,legends,market:[],events:[],contracts:25,gangs:[...gangs],turn:starter,round:1,tokens:supply,initialTokens:supply,magic:16,weak:16,log:[],fx:[],fxSeq:0,startedAt:Date.now(),prize:-1,phase:'pick',queue:[],people:users.map(({name,avatar},i)=>({i,name,avatar,skulls:[],traits:dlc?[]:traits.splice(0,n===5?1:2),hp:20,deaths:0,kills:0,deck:shuffle([36006,36003,36003,36003,dlc?1604:36001,...Array(5).fill(36001)]),discard:[],hand:[],played:[],field:[],offers:dlc?[]:fams.splice(0,2),power:0,gang:null,hide:[],crew:[],used:[],stat:{}}))}
+ const g={dlc,castleReveal:opts.castleReveal!==false,bag:shuffle(dlc?seq(20,30):seq(0,20)).slice(0,supply),main,legends,market:[],events:[],contracts:25,gangs:[...gangs],turn:starter,round:1,tokens:supply,initialTokens:supply,magic:16,weak:16,log:[],fx:[],fxSeq:0,startedAt:Date.now(),prize:-1,phase:'pick',queue:[],people:users.map(({name,avatar},i)=>({i,name,avatar,skulls:[],traits:dlc?[]:traits.splice(0,n===5?1:2),hp:20,deaths:0,kills:0,deck:shuffle([36006,36003,36003,36003,dlc?1604:36001,...Array(5).fill(36001)]),discard:[],hand:[],played:[],field:[],offers:dlc?[]:fams.splice(0,2),power:0,gang:null,hide:[],crew:[],used:[],stat:{}}))}
  for(const p of g.people)draw(p,5)
  while(g.market.length<5){const c=main.pop();if(event(c)){g.events.push(c);log(g,'Подготовка · уничтожен без розыгрыша',c)}else g.market.push(c)}
  g.reserve=fams;if(dlc){g.phase='play';g.drafting=true}return g
@@ -1041,9 +1041,28 @@ function apply(g,p,c,q,borrow=false){
  case 1620:{let pool=baseLegends(g);if(!pool.length)break;let x=pool[randomInt(pool.length)];log(g,'Случайная легенда',x);apply(g,p,x,targets.includes(x)?target(p,enemies):undefined,true)
  if(x===36162){removePlayed(g,p,c);p.deck.push(x)}};break
  case 1625:{let pool=shuffle(baseLegends(g)),x=pool.pop();if(x){breakCard(g,x,null,0,p,g.turn,p);if(x===36166)for(let y of pool.slice(0,2))breakCard(g,y,null,0,p,g.turn,p)}};break
- case 1621:{let pool=g.legends.splice(0,3);if(pool.length){let x=choose(p,'Какую легенду оставить наверху?',pool);if(x!==pool[0])g.lock=true;g.legends.unshift(take(pool,x))
- if(pool.length>1){let last=choose(p,'Какую легенду положить под самый низ?',pool);take(pool,last);pool.push(last)}
- g.legends.push(...pool)}};break
+ case 1621:{
+  const pool=g.legends.slice(0,3)
+  if(!pool.length)break
+  // Looking at the stack never clears a lock from a previous purchase.
+  const options=pool.map((card,i)=>({
+   card,open:!g.lock&&(i===0||g.castleReveal!==false),
+   cost:payment(g,p,card,card)
+  }))
+  const chosen=options[ask(p,'Какую легенду оставить наверху?',options,c,{castle:'top',power:p.power})]
+  take(pool,chosen.card)
+  if(pool.length>1){
+   const bottom=ask(p,'Какую легенду положить под самый низ?',pool.map(card=>({card})),c,{castle:'bottom',chosen})
+   pool.push(...pool.splice(bottom,1))
+  }
+  // Commit only after both choices. Pending snapshots must not expose the fourth legend.
+  if(!chosen.open)g.lock=true
+  g.legends.splice(0,3,chosen.card)
+  g.legends.push(...pool)
+  if(!g.lock)log(g,p.name+' · Замок оставил легенду открытой',chosen.card,{k:'castle',who:p.i})
+  else log(g,p.name+' · после Замка стопка закрыта до конца хода',1621,{k:'castle',who:p.i})
+  break
+ }
  case 1623:playRepeats(g,c,[p],true);break
  case 1626:atk(1);break
  case 1627:{rolledAttack(g,p,q,c)};break
@@ -1118,7 +1137,7 @@ function end(g,p,skip=false){
  next(g)
 }
 const gangAttacks=[1701,1702,1703,1704,1705,1707,1708,1709,1714,1715,1716,1717,1720,1721,1722,1724,1725,1727,1728,1729,1731,1733,1734,1737,1739,1740]
-function payment(g,p,c){return Math.max(0,price(c)+extra(p,c)-(c===g.legends[0]&&g.dlc?Number(g.prize===p.i)*(p.skulls.includes(44)?2:1)+(p.discount||0):0))}
+function payment(g,p,c,topLegend=g.legends[0]){return Math.max(0,price(c)+extra(p,c)-(c===topLegend&&g.dlc?Number(g.prize===p.i)*(p.skulls.includes(44)?2:1)+(p.discount||0):0))}
 function perform(g,i,m){
  const p=g.people[i],q=g.people[m.target],k=m.index
  check(p&&g.phase!=='end')

@@ -11,7 +11,48 @@ class StartGame : Form {
   string link;
   Label status;
   Button net, copy, test;
-  Color bg = Color.FromArgb(21, 15, 32), orange = Color.FromArgb(255, 144, 65);
+  Color bg = Color.FromArgb(34, 22, 46), orange = Color.FromArgb(255, 184, 76);
+  Color paper = Color.FromArgb(255, 241, 209);
+  const string NetLabel = "Играть с друзьями в Radmin VPN";
+  const string LocalLabel = "Локальная игра и боты";
+  Bitmap banner;
+
+  void LoadBanner() {
+    try {
+      using (var card = Image.FromFile(Path.Combine("Карты", "Крутагидон", "Фамильяры", "36426.png"))) {
+        banner = new Bitmap(540, 127);
+        using (var g = Graphics.FromImage(banner)) {
+          g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+          int height = card.Width * 127 / 540;
+          g.DrawImage(card, new Rectangle(0,0,540,127),
+            new Rectangle(0, card.Width / 6, card.Width, height), GraphicsUnit.Pixel);
+          using (var ink = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0,0,539,127),
+                Color.FromArgb(246,23,14,32), Color.FromArgb(12,37,18,40), 0f))
+            g.FillRectangle(ink,0,0,540,127);
+          using (var dots = new SolidBrush(Color.FromArgb(42,19,10,27)))
+            for (int x=0;x<540;x+=5)
+              for (int y=0;y<127;y+=5) g.FillEllipse(dots,x,y,2,2);
+        }
+      }
+    } catch (IOException) { } catch (ArgumentException) { } catch (UnauthorizedAccessException) { }
+  }
+
+  protected override void OnPaintBackground(PaintEventArgs e) {
+    base.OnPaintBackground(e);
+    float scale = ClientSize.Width / 540f;
+    if (banner != null) e.Graphics.DrawImage(banner,0,0,ClientSize.Width,127*scale);
+    using (var ink = new SolidBrush(Color.FromArgb(16, 11, 25))){
+      e.Graphics.FillRectangle(ink,0,127*scale,ClientSize.Width,5*scale);
+      foreach (Control c in Controls)
+        if (c is Button && c.Visible)
+          e.Graphics.FillRectangle(ink,c.Left+3,c.Top+4,c.Width,c.Height);
+    }
+  }
+
+  protected override void Dispose(bool disposing) {
+    if (disposing && banner != null) { banner.Dispose(); banner=null; }
+    base.Dispose(disposing);
+  }
 
   Label caption(string t, int y, int size, Color c) {
     var a = new Label {
@@ -19,7 +60,8 @@ class StartGame : Form {
       ForeColor = c,
       AutoSize = false,
       Location = new Point(28, y),
-      Size = new Size(484, 44),
+      Size = new Size(484, 38),
+      BackColor = Color.Transparent,
       Font = new Font("Segoe UI", size, FontStyle.Regular)
     };
     Controls.Add(a);
@@ -30,14 +72,17 @@ class StartGame : Form {
     var b = new Button {
       Text = t,
       Location = new Point(28, y),
-      Size = new Size(484, 56),
-      BackColor = hot ? orange : Color.FromArgb(58, 38, 86),
-      ForeColor = hot ? bg : Color.White,
-      Font = new Font("Segoe UI", 14, FontStyle.Bold),
+      Size = new Size(484, 49),
+      BackColor = hot ? orange : Color.FromArgb(62, 40, 78),
+      ForeColor = hot ? bg : paper,
+      Font = hot ? new Font("Impact", 18, FontStyle.Italic) : new Font("Segoe UI", 12, FontStyle.Bold),
       Cursor = Cursors.Hand,
       FlatStyle = FlatStyle.Flat
     };
-    b.FlatAppearance.BorderSize = 0;
+    b.FlatAppearance.BorderSize = 2;
+    b.FlatAppearance.BorderColor = hot ? Color.FromArgb(17,12,25) : Color.FromArgb(151,102,161);
+    b.FlatAppearance.MouseOverBackColor = hot ? Color.FromArgb(255,206,117) : Color.FromArgb(89,52,102);
+    b.VisibleChanged += (sender, args) => Invalidate();
     Controls.Add(b);
     return b;
   }
@@ -98,11 +143,11 @@ class StartGame : Form {
           BeginInvoke((Action)(() => {
             if (!local && link != null) {
               copy.Visible = true;
-              copy.Text = "Скопировать адрес сервера";
+              copy.Text = "Копировать ссылку";
             }
-            launch.Text = local ? "Открыть локальный тест" : "Открыть главное меню";
+            launch.Text = local ? "Открыть локальную игру" : "Открыть главное меню";
             launch.Enabled = true;
-            status.Text = (local ? "Локальный тест: " : "Сервер работает: ") + "комнат " + rooms + ", игроков " + humans + ".";
+            status.Text = (local ? "Локальная игра · " : "Сервер работает · ") + "комнат " + rooms + ", игроков " + humans + ".";
             if (firstOpen) open(link);
           }));
         }
@@ -111,8 +156,8 @@ class StartGame : Form {
         if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)(() => {
           copy.Visible = false;
           test.Enabled = net.Enabled = true;
-          test.Text = "Локальный тест на 1–5 игроков";
-          net.Text = "Запустить сервер (Radmin VPN)";
+          test.Text = LocalLabel;
+          net.Text = NetLabel;
           status.Text = local ? "Проверь, свободен ли порт 18746." : "Сервер остановлен. Проверь Radmin VPN и порт 18745.";
         }));
       };
@@ -126,35 +171,43 @@ class StartGame : Form {
   }
 
   StartGame() {
-    Text = "Крутагидон • Локальный хостинг";
+    Text = "Крутагидон • Выбор режима";
     AutoScaleMode = AutoScaleMode.Dpi;
-    ClientSize = new Size(540, 541);
+    AutoScaleDimensions = new SizeF(96, 96);
+    ClientSize = new Size(540, 513);
+    DoubleBuffered = true;
+    LoadBanner();
     FormBorderStyle = FormBorderStyle.FixedSingle;
     MaximizeBox = false;
     StartPosition = FormStartPosition.CenterScreen;
     BackColor = bg;
 
-    caption("КРУТАГИДОН", 18, 24, orange).Font = new Font("Impact", 26, FontStyle.Italic);
+    var title = caption("КРУТАГИДОН", 39, 24, orange);
+    title.Font = new Font("Impact", 33, FontStyle.Italic);
+    title.Size = new Size(325,62);
 
-    net = choice("Запустить сервер (Radmin VPN)", 88, true);
+    net = choice(NetLabel, 151, true);
     net.Click += (s, e) => network(false);
-    caption("Единая ссылка для друзей в Radmin: главное меню, комнаты, боты.", 151, 10, Color.Lavender);
+    caption("Открой лобби и отправь ссылку друзьям из своей сети.", 209, 10, paper);
 
-    status = caption(radminUp() ? "Radmin VPN подключён" : "Включи Radmin VPN для игры с друзьями", 187, 11, orange);
-
-    copy = choice("Скопировать адрес сервера", 231, false);
+    status = caption(radminUp() ? "Radmin VPN подключён" : "Включи Radmin VPN для игры с друзьями", 241, 11, orange);
+    copy = choice("Копировать ссылку", 279, false);
+    status.Size = new Size(285,57);
+    copy.Location = new Point(319,239);
+    copy.Size = new Size(193,43);
+    copy.Font = new Font("Segoe UI", 11, FontStyle.Bold);
     copy.Visible = false;
     copy.Click += (s, e) => {
       try { Clipboard.SetText(link); copy.Text = "Адрес скопирован!"; }
-      catch { copy.Text = "Скопируй адрес из главного меню"; }
+      catch { copy.Text = "Ссылка есть в меню"; }
     };
 
-    test = choice("Локальный тест на 1–5 игроков", 300, false);
+    test = choice(LocalLabel, 298, false);
     test.Click += (s, e) => network(true);
-    caption("База, дополнение и боты без VPN. Разные вкладки — разные игроки.", 363, 10, Color.Lavender);
+    caption("Игра без VPN. Каждый игрок открывает свою вкладку.", 359, 10, paper);
 
-    choice("Быстрая игра за двоих (офлайн)", 417, false).Click += (s, e) => open(Path.GetFullPath("Играть.html"));
-    caption("Базовая игра в одной вкладке, без сервера.", 480, 10, Color.Lavender);
+    choice("Вдвоём за одним компьютером", 405, false).Click += (s, e) => open(Path.GetFullPath("Играть.html"));
+    caption("Базовая игра в одной вкладке, без сервера.", 466, 10, paper);
 
     FormClosing += (s, e) => {
       if (child != null && !child.HasExited) {

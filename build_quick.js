@@ -57,8 +57,20 @@ function send(action,fields={}){
  try{E.command(next,p.i,{action,...fields})}catch(e){toast(e.message);return}
  match=next;show()
 }
-function quickSigns(){signs()}
-function signs(){while(mine()&&p.hand.includes(36001)){const i=p.hand.indexOf(36001);if(p.hand.includes(1603))return toast('Сначала сыграй контракт');play(i)}}
+// Like the server, commit a batch once so each sign has a distinct landing slot.
+function quickSigns(){
+ if(!mine()||!p.hand.includes(36001))return
+ if(p.hand.includes(1603))return toast('Сначала сыграй контракт')
+ const next=structuredClone(match),who=p.i
+ try{
+  while(!next.pending&&!next.choice&&!next.queue.length&&next.phase==='play'&&next.turn===who){
+   const index=next.people[who].hand.indexOf(36001)
+   if(index<0)break
+   E.command(next,who,{action:'play',index})
+  }
+ }catch(e){toast(e.message);return}
+ match=next;show()
+}
 function wand(){inspect(36006,1,p.hand.indexOf(36006))}
 function newRound(){if(confirm('Начать заново? Текущая пробная партия будет заменена.'))beginQuick()}
 function settings(){

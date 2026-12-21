@@ -211,6 +211,7 @@ function sanitizeOptions(m, userCount, fallbackOptions) {
   )
   return {
     dlc: src.dlc === true,
+    castleReveal: (src.castleReveal ?? fallbackOptions?.castleReveal) !== false,
     first: limit(src.first, 0, Math.max(1, userCount), 1),
     tokens: limit(src.tokens, 1, 30, 20),
     baseTokens: limit(src.baseTokens, 0, 20, 0),

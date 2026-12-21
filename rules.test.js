@@ -811,10 +811,55 @@ test('Беспредел Q сыгран игроком · двойное уби�
  g.market[0]=36112;g.events=[36416];cast(g,36432);reply(g,0)
  assert(!g.pending);assert.equal(g.prize,0);assert.equal(a.kills,2)
 })
-test('Замок · закрытую легенду нельзя купить до смены хода',()=>{
- const [g,a]=setup();g.legends=[1613,1614,1615];cast(g,1621);reply(g,1);reply(g,0)
+test('Замок · любую из трёх легенд можно купить сразу, порядок остальных сохранён',()=>{
+ for(const top of [0,1,2])for(const bottom of [0,1]){
+  const [g,a]=setup();g.legends=[1613,1614,1615,1617,1618];a.power=5
+  const rest=g.legends.slice(0,3),[chosen]=rest.splice(top,1)
+  const [last]=rest.splice(bottom,1)
+  cast(g,1621);reply(g,top);reply(g,bottom)
+  assert.deepEqual(g.legends,[chosen,1617,1618,...rest,last])
+  assert.equal(a.power,8)
+  for(const seat of [0,1])assert.equal(E.view(g,seat).legend,chosen)
+  assert.equal(E.view(g,0).prices[chosen],8)
+  send(g,0,'buy',{id:chosen})
+  assert(a.discard.includes(chosen));assert.equal(a.power,0)
+  assert.deepEqual(g.legends,[1617,1618,...rest,last])
+  assert.equal(E.view(g,0).legend,null)
+  send(g,0,'end');assert.equal(E.view(g,1).legend,1617)
+ }
+})
+test('Замок · пока идёт выбор, четвёртая легенда не раскрывается и счётчик не скачет',()=>{
+ const [g,a]=setup();g.legends=[1613,1614,1615,1617];a.power=5
+ cast(g,1621)
+ for(const choice of [2,0]){
+  const other=E.view(g,1)
+  assert.equal(other.legend,1613);assert.equal(other.legendCount,4)
+  assert(!other.decision.options);assert(!other.decision.meta)
+  assert.equal(E.view(g,0).legend,1613)
+  reply(g,choice)
+ }
+ assert.equal(E.view(g,1).legend,1615)
+})
+test('Замок · после покупки не открывает вторую легенду',()=>{
+ const [g,a]=setup();g.legends=[1613,1614,1615,1617];a.power=20
+ send(g,0,'buy',{id:1613})
+ cast(g,1621);reply(g,1);reply(g,0)
+ assert.equal(E.view(g,0).legend,null)
+ assert.throws(()=>send(g,0,'buy',{id:1615}))
+ send(g,0,'end');assert.equal(E.view(g,1).legend,1615)
+})
+test('Замок · при строгом открытии новая верхняя карта закрыта до конца хода',()=>{
+ const [g,a]=setup();g.castleReveal=false;g.legends=[1613,1614,1615];cast(g,1621);reply(g,1);reply(g,0)
  a.power=20;assert(!E.view(g,0).legend);assert.throws(()=>send(g,0,'buy',{id:1614}))
  send(g,0,'end');assert.equal(E.view(g,1).legend,1614)
+})
+test('Замок · при двух картах применяется скидка приза, последняя без лишних вопросов',()=>{
+ const [g,a]=setup();g.legends=[1613,1614];g.prize=0;a.power=4
+ cast(g,1621);reply(g,1)
+ assert.equal(E.view(g,0).prices[1614],7)
+ send(g,0,'buy',{id:1614});assert.equal(a.power,0)
+ cast(g,1621);assert(!g.pending);assert.equal(E.view(g,0).legend,null)
+ assert.deepEqual(g.legends,[1613])
 })
 test('Замок · оставленная открытая легенда доступна',()=>{
  const [g,a]=setup();g.legends=[1613,1614];cast(g,1621);reply(g,0)
