@@ -9,14 +9,46 @@ const Bot = require('./bot')
 const { check } = E
 
 const local = process.argv.includes('--local')
+const lan = process.argv.includes('--lan')
+const pub = process.argv.includes('--public')
 const base = path.resolve(process.env.KRUT_DATA || path.join(__dirname, 'data'))
-const addr = local
-  ? '127.0.0.1'
-  : Object.entries(os.networkInterfaces()).find(([k]) => /^Radmin VPN$/i.test(k))?.[1].find(x => x.family === 'IPv4')?.address
-if (!addr) throw Error('Radmin VPN не подключён. Другие сетевые интерфейсы использоваться не будут.')
+const localIps = Object.entries(os.networkInterfaces()).flatMap(([name, list]) =>
+  (list || []).filter(x => x.family === 'IPv4' && !x.internal).map(x => ({ name, address: x.address }))
+)
+const radminIp = localIps.find(x => /^Radmin VPN$/i.test(x.name))?.address
 const customPortArg = process.argv.indexOf('--port')
-const port = customPortArg >= 0 ? Number(process.argv[customPortArg + 1]) : (local ? 18746 : 18745)
-const origin = 'http://' + addr + ':' + port
+const port = customPortArg >= 0 ? Number(process.argv[customPortArg + 1]) : (Number(process.env.PORT) || (local ? 18746 : 18745))
+const bindHost = pub ? (process.env.HOST || '0.0.0.0') : lan ? '0.0.0.0' : local ? '127.0.0.1' : radminIp
+if (!bindHost) throw Error('Radmin VPN не подключён. Для домашней сети Wi-Fi запусти с флагом --lan.')
+const primaryAddr = local ? '127.0.0.1' : (radminIp || localIps[0]?.address || '127.0.0.1')
+const origin = process.env.PUBLIC_ORIGIN || ('http://' + primaryAddr + ':' + port)
+const allowedHosts = new Set([
+  '127.0.0.1:' + port,
+  'localhost:' + port,
+  ...localIps.map(x => x.address + ':' + port)
+])
+function isAllowedRequest(req) {
+  if (pub) return true
+  if (lan) return allowedHosts.has(req.headers.host)
+  return req.headers.host === (local ? '127.0.0.1' : radminIp) + ':' + port
+}
+function isAllowedOrigin(req) {
+  const org = req.headers.origin
+  if (!org) return false
+  if (pub) {
+    try { return new URL(org).host === req.headers.host } catch { return false }
+  }
+  if (lan) {
+    try { return allowedHosts.has(new URL(org).host) } catch { return false }
+  }
+  return org === origin
+}
+function requestOrigin(req) {
+  const host = req.headers.host
+  if (pub && host) return (req.headers['x-forwarded-proto'] || 'http') + '://' + host
+  if (lan && allowedHosts.has(host)) return 'http://' + host
+  return origin
+}
 
 fs.mkdirSync(base, { recursive: true })
 const profilesFile = path.join(base, local ? 'local-profiles.json' : 'profiles.json')
@@ -693,15 +725,18 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Cache-Control', 'no-store')
   try {
-    check(req.headers.host === addr + ':' + port, 'Неверный адрес')
+    check(isAllowedRequest(req), 'Неверный адрес')
     if (req.method === 'POST' && req.url === '/api') {
-      check(req.headers.origin === origin && req.headers['content-type'] === 'application/json', 'Запрос отклонён')
+      check(isAllowedOrigin(req) && req.headers['content-type'] === 'application/json', 'Запрос отклонён')
       let chunks = [], n = 0
       for await (const chunk of req) { n += chunk.length; check(n < 16384); chunks.push(chunk) }
       const m = JSON.parse(Buffer.concat(chunks).toString())
       check(typeof m?.action === 'string')
+      const out = api(m)
+      if (out?.hub && out.origin) out.origin = requestOrigin(req) + '/'
+      if (out?.invite) out.invite = requestOrigin(req) + '/'
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.end(JSON.stringify(api(m)))
+      res.end(JSON.stringify(out))
     } else if (req.url === '/cards') {
       const files = Object.fromEntries(cardsDb.map(x => [x.id, x.file]))
       res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -720,7 +755,10 @@ const server = http.createServer(async (req, res) => {
       if (reqPath === '/favicon.ico') { res.writeHead(204); res.end(); return }
       const name = assets.get(reqPath)
       if (!name || req.method !== 'GET') { res.writeHead(404); res.end(); return }
-      res.setHeader('Content-Type', name.endsWith('.png') ? 'image/png' : name.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8')
+      const mime = name.endsWith('.png') ? 'image/png'
+        : name.endsWith('.js') ? 'text/javascript; charset=utf-8'
+        : 'text/html; charset=utf-8'
+      res.setHeader('Content-Type', mime)
       if (name.endsWith('.png')) res.setHeader('Cache-Control', 'private, max-age=86400')
       fs.createReadStream(path.join(__dirname, name)).on('error', () => res.destroy()).pipe(res)
     }
@@ -733,16 +771,23 @@ const server = http.createServer(async (req, res) => {
 setInterval(stepBots, 250)
 setInterval(cleanupRooms, 60000)
 
-server.listen(port, addr, () => {
+server.listen(port, bindHost, () => {
   saveRooms()
-  console.log('Крутагидон • ' + (local ? 'Локальный сервер (тест)' : 'Локальный хостинг (Radmin VPN)'))
-  console.log('Единый адрес для всех игроков: ' + origin + '/')
+  console.log('Крутагидон • ' + (pub ? 'Публичный хостинг (--public)' : lan ? 'LAN + Radmin VPN (--lan)' : local ? 'Локальный сервер (тест)' : 'Локальный хостинг (Radmin VPN)'))
+  if (lan) {
+    console.log('Доступные адреса для ПК и телефонов:')
+    console.log('  ПК (локально): http://127.0.0.1:' + port + '/')
+    for (const ip of localIps) console.log('  ' + ip.name + ': http://' + ip.address + ':' + port + '/')
+  } else {
+    console.log('Единый адрес для всех игроков: ' + origin + '/')
+  }
   console.log('Активных комнат: ' + rooms.size + ' · Профилей: ' + Object.keys(profiles).length)
   console.log('Остановка сервера — Ctrl+C')
   report()
   if (process.argv.includes('--open')) {
-    const proc = require('node:child_process').spawn('explorer.exe', [origin + '/'], { windowsHide: true, stdio: 'ignore' })
-    proc.on('error', () => console.log('Открой ссылку вручную: ' + origin + '/'))
+    const openUrl = lan ? 'http://127.0.0.1:' + port + '/' : origin + '/'
+    const proc = require('node:child_process').spawn('explorer.exe', [openUrl], { windowsHide: true, stdio: 'ignore' })
+    proc.on('error', () => console.log('Открой ссылку вручную: ' + openUrl))
     proc.unref()
   }
 })

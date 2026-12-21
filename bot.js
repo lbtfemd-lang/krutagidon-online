@@ -398,12 +398,6 @@ function fallbackAction(g, seat) {
   return { action: 'end' }
 }
 
-function nextBotSeat(g) {
-  if (!g || g.phase === 'end') return -1
-  if (g.phase === 'pick') return g.people.findIndex(p => !p.fam)
-  return -1
-}
-
 function delayFor(g, seat, difficulty) {
   const diff = normalizeDiff(difficulty)
   const base = diff === 'easy' ? 850 : diff === 'normal' ? 720 : 620
@@ -430,7 +424,6 @@ module.exports = {
   normalizeDiff,
   chooseAction,
   fallbackAction,
-  nextBotSeat,
   delayFor,
   pickBotName
 }
