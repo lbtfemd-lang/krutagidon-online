@@ -12,8 +12,12 @@ onresize=()=>{
 onresize()
 $('#marks').innerHTML=Array.from({length:36},(_,i)=>'<text text-anchor="middle" fill="#bc8bea" stroke="none" font-size="25" transform="rotate('+i*10+')" y="-302">'+'ᚠᛞᛇᚱᚷᛟᚨᛗᛋ'[i%9]+'</text>').join('')
 
+const isLocalPort=()=>location.port==='18746'
+const profileKeyStore='krut.profileKey',tabKeyStore='krut.tabKey'
 const invited=location.hash.slice(1),store='seat.'+location.pathname+location.search
-let key=invited||localStorage.getItem(store)||sessionStorage.getItem('seat'),room,g,p,db,busy=false,photo=Number(localStorage.getItem('photo')||0),notice,exp=false,first=1
+let key=isLocalPort()?(sessionStorage.getItem(tabKeyStore)||null):(localStorage.getItem(profileKeyStore)||null)
+let hubData=null,viewMode='hub',activeRoomId=sessionStorage.getItem('krut.roomId')||null
+let room,g,p,db,busy=false,photo=Number(localStorage.getItem('photo')||0),notice,exp=false,first=1
 const src=c=>'Карты/'+db.files[c],pic=(c,attrs='')=>'<img data-id="'+c+'" src="'+src(c)+'" '+attrs+'>'
 function button(t,js,cls='',off=false){return '<button class="'+cls+'" '+(off?'disabled':'')+' onclick="'+js+'">'+t+'</button>'}
 
@@ -302,22 +306,214 @@ board.onmouseout=()=>{if(!$('#zoom').onclick){clearTimeout(zoomDelay);$('#zoom')
 function page(t,html){deathQueue=[];deathCard?.remove();deathCard=null;lastPower=null;lastLegend=null;lastMarket=[];previousHealth=null;shownTurn=null;targeting=null;seenFx=null;hideReveal();hideDice();stopParticles();ui.hidden=false;ui.innerHTML='<header><div class="logo">Крутагидон</div><small>'+t+'　•　Альфа</small></header>'+html}
 async function request(action,fields={}){
  const t0=performance.now()
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action,rev:room?.rev,...fields}),signal:AbortSignal.timeout(6000)})
+ const payload={action,...fields}
+ if(key)payload.key=key
+ if(activeRoomId&&!payload.roomId&&action!=='hub'&&action!=='register'&&action!=='setProfile'&&action!=='createRoom'&&action!=='joinRoom')payload.roomId=activeRoomId
+ if(room?.rev!=null&&payload.rev==null&&action!=='hub'&&action!=='register'&&action!=='setProfile'&&action!=='createRoom'&&action!=='joinRoom')payload.rev=room.rev
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)})
  const x=await r.json();if(!room?.local)pingMs=Math.round(performance.now()-t0)
  if(x.error)throw Error(x.error);return x
 }
 let lost=false,selected=photo,currentInvite=invited,copyValue='',mode='',draft,editor=false
 const statusBar=$('#network')
 function banner(t){statusBar.textContent=t;statusBar.hidden=!t}
+function saveKey(k){
+ key=k
+ if(isLocalPort())sessionStorage.setItem(tabKeyStore,k)
+ else localStorage.setItem(profileKeyStore,k)
+}
+function setActiveRoom(id){
+ activeRoomId=id||null
+ if(id)sessionStorage.setItem('krut.roomId',id)
+ else sessionStorage.removeItem('krut.roomId')
+}
 function remember(){
- sessionStorage.setItem('seat',key)
- history.replaceState(null,'','/?seat='+key.slice(-12))
- localStorage.setItem('seat.'+location.pathname+location.search,key)
- if(currentInvite&&key!==currentInvite&&!room?.local)localStorage.setItem('back.'+currentInvite,key)
- if(location.port==='18745')localStorage.setItem('lastSeat',key)
+ if(key)saveKey(key)
+ if(activeRoomId)sessionStorage.setItem('krut.roomId',activeRoomId)
 }
 function invalid(t){
- room=null;closePanel();page('Вход в комнату','<div class="box intro"><h2>Не удалось войти</h2><p>'+esc(t)+'</p><p>Если игра уже идёт, попроси хоста открыть «Партия» и прислать ссылку возврата.</p></div>')
+ room=null;closePanel();page('Ошибка','<div class="box intro"><h2>Не удалось подключиться</h2><p>'+esc(t)+'</p><div class="options">'+button('В главное меню','goHub()','primary')+'</div></div>')
+}
+const diffLabel=d=>({easy:'Простой',normal:'Нормальный',hard:'Сложный'})[d]||'Нормальный'
+const diffClass=d=>({easy:'diff-easy',normal:'diff-normal',hard:'diff-hard'})[d]||'diff-normal'
+const diffNext=d=>({easy:'normal',normal:'hard',hard:'easy'})[d]||'normal'
+const serverUrl=()=>hubData?.origin||room?.invite||location.origin+'/'
+function copyServerUrl(){
+ const url=serverUrl()
+ if(navigator.clipboard?.writeText){
+  navigator.clipboard.writeText(url).then(()=>toast('Адрес сервера скопирован: '+url)).catch(()=>fallbackCopy(url))
+ }else fallbackCopy(url)
+}
+function fallbackCopy(val){
+ const ta=document.createElement('textarea');ta.value=val;document.body.append(ta);ta.select();document.execCommand('copy');ta.remove();toast('Скопировано: '+val)
+}
+async function refreshHub(silent=false){
+ if(busy&&silent)return
+ if(!silent)busy=true
+ try{
+  const x=await request('hub')
+  hubData=x;banner('');lost=false
+  if(x.needsProfile){viewMode='welcome';renderWelcome();return}
+  if(viewMode==='hub')renderHub()
+  else if(viewMode==='welcome'){viewMode='hub';renderHub()}
+ }catch(e){
+  if(e.name==='TypeError'||e.name==='TimeoutError'){lost=true;banner('Нет связи с сервером. Повторяем подключение…')}
+  else if(!silent)toast(e.message)
+ }finally{if(!silent)busy=false}
+}
+function renderWelcome(){
+ selected=photo
+ const defName=localStorage.getItem('name')||(isLocalPort()?'Игрок':'Колдун')
+ page(hubData?.local?'Локальный тест':'Radmin VPN','<div class="entry"><div class="art"><div class="logo">Крутагидон</div><p>Локальный сервер · Главное меню, комнаты, боты и каталог карт</p></div><div class="signup"><h1>Добро пожаловать</h1><p>Настрой свой профиль. Имя и портрет сохраняются на сервере вместе со статистикой побед.</p>'+avatarForm(defName,'saveWelcomeProfile()','Войти в меню →')+'</div></div>')
+ $('#nick').select();$('#nick').onkeydown=e=>{if(e.key==='Enter')saveWelcomeProfile()}
+}
+async function saveWelcomeProfile(){
+ const name=$('#nick')?.value.trim();if(!name){$('#nick')?.focus();return toast('Введи имя игрока')}
+ photo=selected;localStorage.setItem('name',name);localStorage.setItem('photo',photo)
+ try{
+  hubData=await request('setProfile',{name,avatar:photo})
+  closePanel();viewMode='hub';renderHub()
+ }catch(e){toast(e.message)}
+}
+function editHubProfile(){
+ const prof=hubData?.profile||{name:localStorage.getItem('name')||'Колдун',avatar:photo}
+ selected=prof.avatar|0
+ panel('Профиль игрока',avatarForm(prof.name,'saveHubProfile()','Сохранить профиль'))
+ $('#nick').select();$('#nick').onkeydown=e=>{if(e.key==='Enter')saveHubProfile()}
+}
+async function saveHubProfile(){
+ const name=$('#nick')?.value.trim();if(!name){$('#nick')?.focus();return toast('Введи имя игрока')}
+ photo=selected;localStorage.setItem('name',name);localStorage.setItem('photo',photo)
+ try{
+  hubData=await request('setProfile',{name,avatar:photo})
+  closePanel();toast('Профиль сохранён');if(viewMode==='hub')renderHub()
+ }catch(e){toast(e.message)}
+}
+function renderHub(){
+ if(!hubData)return
+ const prof=hubData.profile,st=prof?.stats||{}
+ const games=st.games||0,wins=st.wins||0,wr=games?Math.round((wins/games)*100):0
+ const avg=games?Math.round((st.totalPoints||0)/games):0
+ const best=st.bestPoints==null?'—':st.bestPoints
+ const bg=st.botGames||{},bw=st.botWins||{}
+ const myRoom=hubData.myRoomId?hubData.rooms.find(r=>r.id===hubData.myRoomId):null
+ const returnBanner=myRoom?'<div class="hub-return"><div><strong>'+(myRoom.status==='play'?'У тебя идёт партия':'Ты в лобби')+' · '+esc(myRoom.title)+'</strong><small>'+myRoom.users.length+'/5 игроков · '+(myRoom.dlc?'Братство конца':'Базовая игра')+(myRoom.round?' · ход '+myRoom.round:'')+'</small></div><div class="flex">'+button(myRoom.status==='play'?'Вернуться за стол →':'Открыть лобби →','enterRoom(&quot;'+myRoom.id+'&quot;)','primary')+'</div></div>':''
+ const roomsHtml=hubData.rooms.length?hubData.rooms.map(r=>{
+  const stBadge=r.status==='lobby'?'<span class="badge badge-lobby">Лобби</span>':r.status==='play'?'<span class="badge badge-play">Идёт игра</span>':'<span class="badge badge-end">Завершена</span>'
+  const setBadge=r.dlc?'<span class="badge badge-dlc">Братство конца</span>':'<span class="badge badge-base">База</span>'
+  const avs='<div class="room-avatars">'+r.users.map(u=>av(u.avatar)).join('')+'</div>'
+  const names=r.users.map(u=>esc(u.name)+(u.isBot?' <span class="'+diffClass(u.difficulty)+'">'+diffLabel(u.difficulty)+'</span>':'')).join(', ')
+  let act=''
+  if(r.isMember)act=button(r.status==='play'?'Вернуться →':r.status==='end'?'Итоги':'В лобби →','enterRoom(&quot;'+r.id+'&quot;)','primary')
+  else if(r.canJoin)act=button('Войти','joinRoom(&quot;'+r.id+'&quot;)','primary')
+  else act='<span class="chip">'+(r.status==='play'?'Без наблюдателя':r.status==='end'?'Окончена':'Нет мест')+'</span>'
+  return '<div class="room-row '+(r.isMember?'mine':'')+'"><div class="room-info"><div class="room-title">'+esc(r.title)+' '+stBadge+' '+setBadge+'</div><div class="room-sub">'+avs+'<span>'+r.users.length+'/5 · '+names+'</span></div></div><div>'+act+'</div></div>'
+ }).join(''):'<div class="rooms-empty">Пока нет активных комнат.<br>Создай лобби для друзей или запусти игру с ботами!</div>'
+ const statsHtml='<div class="stat-grid">'+
+  '<div class="stat-tile"><b>'+games+'</b><span>Сыграно партий</span></div>'+
+  '<div class="stat-tile"><b>'+wins+'</b><span>Побед ('+wr+'%)</span></div>'+
+  '<div class="stat-tile"><b>'+best+'</b><span>Рекорд ПО</span></div>'+
+  '<div class="stat-tile"><b>'+avg+'</b><span>Среднее ПО</span></div>'+
+  '<div class="stat-tile"><b>'+(st.legends||0)+'</b><span>Легенд собрано</span></div>'+
+  '<div class="stat-tile"><b>'+(st.deaths||0)+'</b><span>Смертей</span></div>'+
+  '</div>'+
+  '<div class="bot-stats">'+
+  '<div class="bs-row"><span>База / Братство конца</span><b>'+(st.baseGames||0)+' / '+(st.dlcGames||0)+'</b></div>'+
+  '<div class="bs-row"><span class="diff-easy">Простой бот</span><b>'+(bw.easy||0)+' / '+(bg.easy||0)+' побед</b></div>'+
+  '<div class="bs-row"><span class="diff-normal">Нормальный бот</span><b>'+(bw.normal||0)+' / '+(bg.normal||0)+' побед</b></div>'+
+  '<div class="bs-row"><span class="diff-hard">Сложный бот</span><b>'+(bw.hard||0)+' / '+(bg.hard||0)+' побед</b></div>'+
+  '</div>'
+ const url=serverUrl()
+ const topBar='<div class="hub-top"><div class="hub-brand"><div class="logo">Крутагидон</div><span class="hub-pill live"><i></i>'+(hubData.local?'Локальный тест':'Radmin VPN')+'</span></div><div class="hub-meta"><span class="hub-pill">Онлайн: <b>'+(hubData.onlineCount||1)+'</b></span><span class="hub-pill">Ботов: <b>'+(hubData.botCount||0)+'</b></span>'+button(isMuted()?'🔇 Звук выкл':'🔊 Звук вкл','toggleMute();renderHub()')+button('Обновить','refreshHub()')+'</div></div>'
+ const mainCol='<div class="hub-main-col">'+returnBanner+
+  '<div class="hub-actions">'+
+   '<button class="hub-cta hot" onclick="openCreateLobby()"><span class="cta-ico">⚔</span><strong>Создать лобби</strong><small>Для друзей в Radmin и ботов (2–5 игроков)</small></button>'+
+   '<button class="hub-cta" onclick="openQuickBots()"><span class="cta-ico">🤖</span><strong>Играть с ботами</strong><small>Быстрый старт · простой, нормальный, сложный</small></button>'+
+   '<button class="hub-cta" onclick="encyclopedia()"><span class="cta-ico">📖</span><strong>Каталог карт</strong><small>Все 195 карт базы и «Братства конца»</small></button>'+
+  '</div>'+
+  '<div class="hub-card"><div class="hub-card-head"><h2>Комнаты на сервере</h2><span class="chip">'+hubData.rooms.length+'</span></div><div class="rooms-list">'+roomsHtml+'</div></div>'+
+  '</div>'
+ const sideCol='<div class="hub-main-col">'+
+  '<div class="hub-card"><div class="profile-head">'+av(prof.avatar)+'<div style="flex:1;min-width:0"><h3>'+esc(prof.name)+'</h3><small>Личный профиль и статистика</small></div>'+button('Изменить','editHubProfile()')+'</div>'+statsHtml+'</div>'+
+  '<div class="hub-card"><div class="hub-card-head"><h3>Адрес сервера</h3></div><div class="share-box"><small>Одна постоянная ссылка для всех друзей в сети Radmin VPN:</small><div class="share-row"><input readonly value="'+esc(url)+'" onclick="this.select()">'+button('Копировать','copyServerUrl()','primary')+'</div></div></div>'+
+  '</div>'
+ ui.hidden=false
+ ui.innerHTML='<div class="hub-wrap">'+topBar+'<div class="hub-grid">'+mainCol+sideCol+'</div></div>'
+ deathQueue=[];deathCard?.remove();deathCard=null;lastPower=null;lastLegend=null;lastMarket=[];previousHealth=null;shownTurn=null;targeting=null;seenFx=null;hideReveal();hideDice();stopParticles()
+}
+let createDraft={title:'',dlc:false,bots:[]}
+function openCreateLobby(){
+ createDraft={title:'Стол '+(hubData?.profile?.name||'Игрок'),dlc:false,bots:[]}
+ renderCreateLobby()
+}
+function renderCreateLobby(){
+ const d=createDraft
+ const botRows=d.bots.map((diff,i)=>'<div class="bot-list-row"><span>Бот #'+(i+1)+'</span><div class="diff-seg">'+['easy','normal','hard'].map(k=>button(diffLabel(k),'setCreateBot('+i+',&quot;'+k+'&quot;)',diff===k?'active':'')).join('')+'</div>'+button('×','removeCreateBot('+i+')')+'</div>').join('')
+ const body='<div class="modal-form">'+
+  '<label>Название комнаты<input id="cr-title" type="text" maxlength="32" value="'+esc(d.title)+'" oninput="createDraft.title=this.value"></label>'+
+  '<label>Набор игры<select onchange="createDraft.dlc=this.value===&quot;dlc&quot;"><option value="base" '+(!d.dlc?'selected':'')+'>Базовая игра (Крутагидон)</option><option value="dlc" '+(d.dlc?'selected':'')+'>Братство конца (дополнение)</option></select></label>'+
+  '<div class="bot-list-edit"><div class="spread"><b>Боты в лобби ('+d.bots.length+' / 4)</b>'+button('+ Добавить бота','addCreateBot()','',d.bots.length>=4)+'</div>'+(botRows||'<small>Боты не добавлены — можно докинуть их и прямо в лобби.</small>')+'</div>'+
+  '<div class="options">'+button('Отмена','closePanel()')+button('Создать лобби →','submitCreateLobby()','primary')+'</div>'+
+  '</div>'
+ panel('Создать лобби',body)
+}
+function addCreateBot(){if(createDraft.bots.length<4){createDraft.bots.push('normal');renderCreateLobby()}}
+function setCreateBot(i,k){createDraft.bots[i]=k;renderCreateLobby()}
+function removeCreateBot(i){createDraft.bots.splice(i,1);renderCreateLobby()}
+async function submitCreateLobby(){
+ try{
+  const x=await request('createRoom',{title:createDraft.title,options:{dlc:createDraft.dlc,first:1},bots:createDraft.bots.map(difficulty=>({difficulty}))})
+  closePanel();applyRoomState(x)
+ }catch(e){toast(e.message)}
+}
+let quickBotDraft={count:1,difficulty:'normal',dlc:false}
+function openQuickBots(){renderQuickBots()}
+function renderQuickBots(){
+ const d=quickBotDraft
+ const body='<div class="modal-form">'+
+  '<label>Набор игры<select onchange="quickBotDraft.dlc=this.value===&quot;dlc&quot;"><option value="base" '+(!d.dlc?'selected':'')+'>Базовая игра (Крутагидон)</option><option value="dlc" '+(d.dlc?'selected':'')+'>Братство конца (дополнение)</option></select></label>'+
+  '<div><b style="display:block;margin-bottom:6px">Количество ботов</b><div class="diff-seg">'+[1,2,3,4].map(n=>button(n+' '+(n===1?'бот':n<5?'бота':'ботов'),'quickBotDraft.count='+n+';renderQuickBots()',d.count===n?'active':'')).join('')+'</div></div>'+
+  '<div><b style="display:block;margin-bottom:6px">Уровень сложности</b><div class="diff-seg">'+
+   ['easy','normal','hard'].map(k=>button(diffLabel(k),'quickBotDraft.difficulty=&quot;'+k+'&quot;;renderQuickBots()',d.difficulty===k?'active':'')).join('')+
+  '</div><small style="margin-top:6px;display:block">'+({easy:'Простой — для знакомства с правилами и картами.',normal:'Нормальный — основной сбалансированный уровень.',hard:'Сложный — агрессивно покупает легенды, защищается и бьёт лидеров.'})[d.difficulty]+'</small></div>'+
+  '<div class="options">'+button('Отмена','closePanel()')+button('Начать игру →','submitQuickBots()','primary')+'</div>'+
+  '</div>'
+ panel('Играть с ботами',body)
+}
+async function submitQuickBots(){
+ try{
+  const bots=Array.from({length:quickBotDraft.count},()=>({difficulty:quickBotDraft.difficulty}))
+  const x=await request('createRoom',{title:'Бой с ботами',options:{dlc:quickBotDraft.dlc,first:1},bots,quickStart:true})
+  closePanel();applyRoomState(x)
+ }catch(e){toast(e.message)}
+}
+async function enterRoom(id){
+ try{
+  const x=await request('roomState',{roomId:id})
+  closePanel();applyRoomState(x)
+ }catch(e){toast(e.message);refreshHub()}
+}
+async function joinRoom(id){
+ try{
+  const x=await request('joinRoom',{roomId:id})
+  closePanel();applyRoomState(x)
+ }catch(e){toast(e.message);refreshHub()}
+}
+function applyRoomState(x){
+ setActiveRoom(x.roomId)
+ viewMode='room'
+ room=x;g=x.game;p=g?.people[x.who]
+ if(g?.phase==='play')seenFx=g.fxSeq||0
+ render()
+}
+function goHub(){
+ room=null;g=null;p=null;closePanel();viewMode='hub';refreshHub()
+}
+function backToHub(){
+ if(room?.game&&room.game.phase!=='end'){
+  toast('Партия продолжается — можно вернуться из главного меню')
+ }
+ goHub()
 }
 let polling=false,afterPoll=null
 async function send(action,fields={}){
@@ -331,21 +527,15 @@ async function send(action,fields={}){
  busy=true
  try{
  let x=await request(action,fields);banner('');lost=false
- if(x.left){room=null;sessionStorage.removeItem('seat');localStorage.removeItem('lastSeat');page('Выход','<div class="box intro"><h1>Ты вышел из комнаты</h1><p>Можно закрыть вкладку или снова открыть приглашение.</p></div>');return}
- if(x.recovery){showLink(x.recovery,true);return}
- if(x.visitor){
- const prev=localStorage.getItem('back.'+invited)||localStorage.getItem('lastSeat')
- if(prev&&location.port!=='18746'){
- const original=key;key=prev
- try{x=await request('state');remember()}catch{key=original}
+ if(x.left){
+  setActiveRoom(null);room=null;g=null;p=null;closePanel()
+  if(x.hub){hubData=x.hub;viewMode='hub';renderHub()}
+  else{viewMode='hub';refreshHub()}
+  return
  }
- if(x.visitor){
- if(x.started||x.full)return invalid(x.started?'Партия уже началась.':'За столом уже пять игроков.')
- join(false,x.owner,x.local,x.seat);return
- }}
- if(x.key){key=x.key;remember();x=await request('state')}
- if(x.setup){join(true,null,x.local);return}
- if(room?.rev===x.rev&&String(room.offline)===String(x.offline)&&String(room.ignored)===String(x.ignored)){updatePing();return}
+ if(x.recovery){showLink(x.recovery,true);return}
+ if(x.key){saveKey(x.key);x=await request('state')}
+ if(room?.rev===x.rev&&room?.roomId===x.roomId&&String(room.offline)===String(x.offline)&&String(room.ignored)===String(x.ignored)){updatePing();return}
  const wasPick=g?.phase==='pick',trait=$('input[name=trait]:checked')?.value
  const keep=editor&&action==='state'&&!x.game
  const retainOptions=action==='state'&&x.host&&!x.game&&!!$('#shade:not([hidden]) .game-options')
@@ -356,8 +546,10 @@ async function send(action,fields={}){
  }
  const oldGame=g
  const background=action==='state'||reading!==panelAtSend||(!zoomAtSend&&$('#zoom').onclick)
- const retainReading=!!background&&oldGame?.phase==='play'&&x.game?.startedAt===oldGame.startedAt&&x.who===room.who&&readingOpen()
+ const retainReading=!!background&&oldGame?.phase==='play'&&x.game?.startedAt===oldGame.startedAt&&x.who===room?.who&&readingOpen()
  if(ui.hidden&&g?.phase==='play')captureRects()
+ setActiveRoom(x.roomId)
+ viewMode='room'
  room=x;g=x.game;p=g?.people[x.who]
  if(!keep){
   editor=false
@@ -365,7 +557,6 @@ async function send(action,fields={}){
   else{
    readingUpdated=true
    if(reading)reading.stale=true
-   // Commands tied to an old hand, shop or crew index must not act on a new card.
    for(const b of document.querySelectorAll('#shade article button[onclick]')){
     if(/^(play|buy|aim|summon|sacrifice|inspectSacrifice|bear|secretCard|useTrait|activate|strike|pickGang)\(/.test(b.getAttribute('onclick')))b.disabled=true
    }
@@ -378,8 +569,8 @@ async function send(action,fields={}){
  else if(g?.phase==='play')seenFx=g.fxSeq||0
  if(g?.phase==='end'&&oldGame?.phase!=='end'){AudioFX.play('win');if(document.hidden)flashTitle('🏆 Партия окончена — Крутагидон')}
  }catch(e){
- if(e.name==='TypeError'||e.name==='TimeoutError'){lost=true;banner('Нет связи с хостом. Повторяем подключение…')}
- else if(action==='state') {lost=false;banner('');invalid(e.message)}
+ if(e.name==='TypeError'||e.name==='TimeoutError'){lost=true;banner('Нет связи с сервером. Повторяем подключение…')}
+ else if(action==='state') {lost=false;banner('');setActiveRoom(null);goHub();toast(e.message)}
  else toast(e.message)
  }finally{
   busy=false;polling=false
@@ -415,27 +606,38 @@ function editName(){
 }
 function lobby(){
  const {host,users,options,offline,who}=room,me=users[who]
- const waiting=users.filter((u,i)=>!u.ready&&!offline.includes(i)).map(u=>esc(u.name))
+ const waiting=users.filter((u,i)=>!u.ready&&!u.isBot&&!offline.includes(i)).map(u=>esc(u.name))
  const can=users.length>1&&!offline.length&&!waiting.length
- let text=users.length===1?(room.local?'Добавь второе место для начала партии.':'Для начала нужен хотя бы один друг.'):offline.length?'Нет связи с одним из игроков.':waiting.length?'Ждём готовности · '+waiting.join(', '):'Все готовы. Можно начинать!'
+ let text=users.length===1?'Добавь бота или дождись друзей по адресу сервера.':offline.length?'Нет связи с одним из игроков.':waiting.length?'Ждём готовности · '+waiting.join(', '):'Все готовы. Можно начинать!'
  let rule=options.dlc?'Братство конца':'Базовая игра'
  let seats=Array.from({length:5},(_,i)=>{
  const u=users[i]
- if(!u)return host?button(room.local?'<i>+</i>Добавить':'<i>+</i>Пригласить','invite()','seat empty'):'<div class="seat empty">Свободно</div>'
+ if(!u){
+  if(host)return '<div class="seat empty"><div>Свободно</div><div class="lobby-bot-btns">'+button('+ Простой','addBot(&quot;easy&quot;)','diff-easy')+button('+ Норм','addBot(&quot;normal&quot;)','diff-normal')+button('+ Сложный','addBot(&quot;hard&quot;)','diff-hard')+'</div></div>'
+  return '<div class="seat empty">Свободно</div>'
+ }
+ if(u.isBot){
+  const nextD=diffNext(u.difficulty)
+  return '<div class="seat box bot-seat">'+av(u.avatar)+'<h3 class="word">'+esc(u.name)+'</h3><span class="'+diffClass(u.difficulty)+'">Бот · '+diffLabel(u.difficulty)+'</span><div class="seat-actions">'+(host?button('→ '+diffLabel(nextD),'setBotDiff('+i+',&quot;'+nextD+'&quot;)')+button('Убрать','kick('+i+')')+(i>1?button('←','shuffleSeats('+i+')','seat-move'):''):'')+'</div></div>'
+ }
  let flag=offline.includes(i)?'Нет связи':!i?'Хост':u.ready?'Готов':'В лобби'
- return '<div class="seat box '+(i===who?'own':'')+'">'+av(u.avatar)+'<h3 class="word">'+esc(u.name)+'</h3><span class="'+(offline.includes(i)?'bad':u.ready?'ok':'')+'">'+flag+'</span><div>'+(i===who?button('Изменить имя','editName()'):host?button('Убрать','kick('+i+')')+(i>1?button('←','shuffleSeats('+i+')','seat-move'):''):'')+'</div></div>'
+ return '<div class="seat box '+(i===who?'own':'')+'">'+av(u.avatar)+'<h3 class="word">'+esc(u.name)+'</h3><span class="'+(offline.includes(i)?'bad':u.ready?'ok':'')+'">'+flag+'</span><div class="seat-actions">'+(i===who?button('Изменить имя','editName()'):host?button('Убрать','kick('+i+')')+(i>1?button('←','shuffleSeats('+i+')','seat-move'):''):'')+'</div></div>'
  }).join('')
  const count=options.dlc?options.tokens||20:options.baseTokens||users.length*4
  const legends=options.dlc?30-(options.excluded?.length||0):options.legendCount||11-users.length
  const first=options.first===1?'случайный':users[Math.max(0,options.first-1)]?.name||'случайный'
- const controls='<div class="rule-summary"><b>'+rule+'</b><span>Первый ход · '+esc(first)+'　 Жетоны · '+(!options.dlc&&!options.baseTokens&&users.length<2?'4 на игрока':count)+'　 Легенды · '+(!options.dlc&&!options.legendCount&&users.length<2?'авто':legends)+'</span></div><div class="flex">'+(host&&users.length>2?button('Перемешать места','shuffleSeats(0)'):'')+button('Справочник','guide()')+button(host?'Настройки партии':'Условия партии','gameOptions()','setup-open')+(host&&!room.local?button('Сменить ссылку','rotate()'):'')+'</div>'
+ const controls='<div class="rule-summary"><b>'+rule+'</b><span>Первый ход · '+esc(first)+'　 Жетоны · '+(!options.dlc&&!options.baseTokens&&users.length<2?'4 на игрока':count)+'　 Легенды · '+(!options.dlc&&!options.legendCount&&users.length<2?'авто':legends)+'</span></div><div class="flex">'+(host&&users.length>2?button('Перемешать места','shuffleSeats(0)'):'')+button('Справочник','guide()')+button(host?'Настройки партии':'Условия партии','gameOptions()','setup-open')+(host?button('Закрыть комнату','closeLobby()'):'')+'</div>'
  let call=host?button('Начать партию →','start()','primary',!can):button(me.ready?'Отменить готовность':'Я готов','ready()',me.ready?'':'primary')
- page(room.local?'Локальный тест':'Radmin VPN','<div class="spread"><h1>За столом <em>'+users.length+' / 5</em></h1>'+(host?button(room.local?'Добавить игрока':'Скопировать приглашение','invite()','primary',room.local&&users.length>=5):button('Выйти из комнаты','leave()'))+'</div><p class="sub">'+(host&&room.local?'Выбери набор в настройках партии и нажми «Добавить игрока». В новой вкладке войди за стол и нажми «Я готов».':host?'Отправь приглашение друзьям из своей сети Radmin VPN. Им достаточно открыть ссылку в браузере.':'Нажми «Я готов», когда захочешь начать. Если хост изменит правила, подтверди готовность ещё раз.')+'</p><div class="lineup"><canvas class="lobby-ring" aria-hidden="true" width="1000" height="1000"></canvas>'+seats+'</div><div class="box spread config">'+controls+'</div><div class="spread bottom"><div>'+text+'<small>'+(options.dlc?'Выберите банды по очереди. Победа по очкам · главный приз даёт скидку на легенды.':'Для первой партии рекомендуем базовый набор.')+'</small></div>'+call+'</div>')
+ const topBtns='<div class="flex">'+button('← Главное меню','backToHub()')+button('Адрес сервера','copyServerUrl()','primary')+(!host?button('Выйти','leave()'):'')+'</div>'
+ page(room.title?esc(room.title):(room.local?'Локальный тест':'Radmin VPN'),'<div class="spread"><h1>'+esc(room.title||'За столом')+' <em>'+users.length+' / 5</em></h1>'+topBtns+'</div><p class="sub">'+(host?'Друзья заходят по постоянному адресу '+esc(serverUrl())+' или можно добавить ботов прямо в свободные слоты.':'Нажми «Я готов», когда будешь готов начать. Если хост изменит правила, подтверди готовность ещё раз.')+'</p><div class="lineup"><canvas class="lobby-ring" aria-hidden="true" width="1000" height="1000"></canvas>'+seats+'</div><div class="box spread config">'+controls+'</div><div class="spread bottom"><div>'+text+'<small>'+(options.dlc?'Выберите банды по очереди. Победа по очкам · главный приз даёт скидку на легенды.':'Для первой партии рекомендуем базовый набор.')+'</small></div>'+call+'</div>')
  const circle=$('.lobby-ring').getContext('2d')
  for(const k of ['#star-wheel','#seal'])circle.drawImage($(k),0,0,1000,1000)
  const portrait=$('.lineup .own .avatar')
  if(portrait){portrait.onclick=editName;portrait.title='Изменить имя и портрет'}
 }
+function addBot(difficulty){send('addBot',{difficulty})}
+function setBotDiff(index,difficulty){send('setBot',{index,difficulty})}
+function closeLobby(){if(confirm('Закрыть комнату и вернуть всех в главное меню?'))send('closeRoom')}
 let optionDraft
 function gameOptions(reset=false){
  const o=room.options
@@ -476,7 +678,7 @@ function applyOptions(){
  send('options',optionDraft)
 }
 function ready(){send('ready',{ready:!room.users[room.who].ready,rules:JSON.stringify(room.options)})}
-function kick(index){if(confirm('Убрать игрока? Ссылка для новых участников изменится.'))send('kick',{index})}
+function kick(index){if(confirm('Убрать участника из лобби?'))send('kick',{index})}
 function leave(){if(confirm('Освободить своё место?'))send('leave')}
 function rotate(){if(confirm('Старая ссылка перестанет принимать новых участников. Сменить её?'))send('rotate')}
 function start(){send('start')}
@@ -493,7 +695,7 @@ function choice(){
  page('Выбор фамильяра','<center><h1>'+(p.fam?'Выбор сделан':'Выбери фамильяра')+'</h1><p>'+(p.fam?'Ждём других участников':(g.dlc?'Нажми «Выбрать» под одной из карт.':'Отметь свойство внизу и нажми «Выбрать» под одним из двух фамильяров.'))+'</p></center><div class="row">'+(p.fam?[p.fam]:p.offers).map(id=>'<div class="box pick">'+pic(id,'height="405"')+(p.fam?'':button('Выбрать','pick('+id+')','primary'))+'</div>').join('')+'</div><div class="row" style="margin-top:12px">'+p.traits.map((x,i)=>'<label><input type="radio" name="trait" value="'+x+'" '+(i===0?'checked':'')+'>'+property(x)+'</label>').join('')+'</div><center><p>'+g.people.map(x=>esc(x.name)+(x.fam?' ✓':' …')).join('　')+'</p>'+button('Партия','settings()')+'</center>')
 }
 function pick(id){send('pick',{id,trait:Number($('input[name=trait]:checked')?.value)})}
-const mine=()=>!room.paused&&!room.offline.length&&g.turn===p.i&&!g.decision&&!g.defense&&!g.choice&&(!g.dlc||p.gang)
+const mine=()=>!!(room&&g&&p&&!room.paused&&!room.offline.length&&g.turn===p.i&&!g.decision&&!g.defense&&!g.choice&&(!g.dlc||p.gang))
 function price(c){return g.prices[c]??db.cost[c]??0}
 function card(id,mode=0,index=0){
  let can=mode===2&&mine()&&p.power>=price(id)
@@ -643,7 +845,8 @@ function estimateDamage(item,t){
 }
 
 function inspect(id,mode,index){
- if(mode===1&&g.turn===p.i&&g.choice&&!g.defense&&!g.decision)return send('discard',{index})
+ if(mode===1&&g?.turn===p?.i&&g.choice&&!g.defense&&!g.decision)return send('discard',{index})
+ const fromCatalog=!mode&&!g
  let act=''
  if(mine()&&mode===2)act='<p class="basic">'+(db.cost[id]!==price(id)?'Стоимость '+db.cost[id]+' → '+price(id)+' · ':'')+(id===1632?'Сразу разыгрывается':id===1635?'Уничтожается при получении':p.onTop||g.market.includes(id)&&[p.trait,p.temp,...(p.extraTraits||[])].includes(58)&&price(id)<=4?'На верх колоды':'В сброс, если нет других эффектов')+'</p>'+button((p.power<price(id)?'Нужно ещё '+(price(id)-p.power)+' мощи':'Купить за '+price(id)),'buy('+id+')','primary',p.power<price(id))
  if(mine()&&mode===1){
@@ -651,7 +854,9 @@ function inspect(id,mode,index){
  else if(db.targets.includes(id))act='Выбери цель '+targets('play',index,id===36006||id===1626,id===36102)
  else act=button('Сыграть','play('+index+')','primary')
  }
- panel(esc(cardLabel(id)),pic(id)+quickGuide(id)+'<div class="options">'+act+'</div>'+(db.partial.includes(id)?'<p class="basic">Возможны отличия от печатных правил</p>':''))
+ if(fromCatalog||mode===-1)act=button('← К каталогу','encyclopedia(true)','primary')
+ const extraInfo=mode===-1||fromCatalog?'<p class="basic">ID: '+id+' · Копий: '+(db.copies?.[id]||1)+(db.cost?.[id]!=null&&db.cost[id]>0?' · Цена: '+db.cost[id]+' ⚡':'')+(db.vp?.[id]!=null&&db.vp[id]!==0?' · ПО: '+db.vp[id]+' ★':'')+'</p>':''
+ panel(esc(cardLabel(id)),pic(id)+extraInfo+quickGuide(id)+'<div class="options">'+act+'</div>'+(db.partial.includes(id)?'<p class="basic">Возможны отличия от печатных правил</p>':''))
 }
 function targets(fn,k,self=false,near=false){return g.people.filter(t=>(self||t.i!==p.i)&&(!near||[1,g.people.length-1].includes(Math.abs(t.i-p.i)))).map(t=>button(esc(t.name),fn+'('+k+','+t.i+')','primary')).join('')}
 function play(index,target){AudioFX.play('click');send('play',{index,target})}
@@ -920,16 +1125,35 @@ function readGang(id){
  const stock=g.gangRosters[id],members=[...new Set(stock)]
  panel(esc(cardNames[id]),'<div class="gang-book">'+pic(id)+'<div><p>'+esc(gangNotes[id])+'</p><div class="gang-roster">'+members.map(c=>stockPic(c,stock)).join('')+'</div></div></div>'+'<div class="options">'+button('Назад',g.turn===p.i?'promptAction(true)':'browseGangs()')+(g.turn===p.i&&g.gangs.includes(id)?button('Выбрать банду','pickGang('+id+')','primary'):'')+'</div>','gang-preview')}
 function pickGang(id){send('gang',{id})}
-function encyclopedia(){
- panel('Каталог карт','<div class="row"><input id="find" oninput="catalogList()" placeholder="Название, номер или группа"><select id="category" onchange="catalogList()"><option value="">Все наборы</option><option>Крутагидон</option><option>Братство конца</option></select></div><div class="row" id="catalog"></div>')
+let catGroup='',catQuery='',catSet=''
+function setCatGroup(v){catGroup=v;document.querySelectorAll('.cat-chips button').forEach(b=>b.classList.toggle('active',b.dataset.g===v));catalogList()}
+function encyclopedia(keepFilters=false){
+ if(!keepFilters){catGroup='';catQuery='';catSet=''}
+ const groups=[['','Все'],['Основная колода','Основная'],['Колода легенд','Легенды'],['Беспределы','Беспределы'],['Фамильяры','Фамильяры'],['Банды','Банды'],['Затравки','Затравки'],['Вялые','Палочки / Магия'],['Задушевный','Контракт / Вошь / Знак']]
+ const chips='<div class="cat-chips">'+groups.map(([v,t])=>'<button data-g="'+esc(v)+'" class="'+(v===catGroup?'active':'')+'" onclick="setCatGroup(&quot;'+esc(v)+'&quot;)">'+t+'</button>').join('')+'</div>'
+ panel('Каталог карт','<div class="catalog-bar"><input id="find" value="'+esc(catQuery)+'" oninput="catQuery=this.value;catalogList()" placeholder="Поиск по названию, номеру или группе…"><select id="category" onchange="catSet=this.value;catalogList()"><option value="">Все наборы</option><option '+(catSet==='Крутагидон'?'selected':'')+'>Крутагидон</option><option '+(catSet==='Братство конца'?'selected':'')+'>Братство конца</option></select><span class="chip" id="cat-count">0</span></div>'+chips+'<div class="catalog-grid" id="catalog"></div>','catalog-modal')
  catalogList()
 }
 function catalogList(){
- let q=$('#find').value.toLowerCase(),k=$('#category').value
- $('#catalog').innerHTML=Object.entries(db.files).filter(([id,path])=>(path+' '+cardLabel(+id)).toLowerCase().includes(q)&&path.startsWith(k)).map(([id])=>'<div>'+button(pic(id,'loading="lazy"'),'inspect('+id+')','card')+'<small>'+esc(cardLabel(+id))+' · ×'+(db.copies?.[id]||1)+'</small></div>').join('')||'Ничего не найдено'
+ const q=($('#find')?.value??catQuery).toLowerCase(),k=$('#category')?.value??catSet
+ const match=Object.entries(db.files).filter(([id,path])=>{
+  if(k&&!path.startsWith(k))return false
+  if(catGroup){
+   if(catGroup==='Задушевный'){if(!/Задушевный|Чумовая|Разрывной/.test(path))return false}
+   else if(!path.includes(catGroup))return false
+  }
+  return (path+' '+id+' '+cardLabel(+id)).toLowerCase().includes(q)
+ }).sort((a,b)=>Number(a[0])-Number(b[0]))
+ const cnt=$('#cat-count');if(cnt)cnt.textContent=match.length+' карт'
+ $('#catalog').innerHTML=match.map(([id])=>{
+  const c=+id,cost=db.cost?.[c],vp=db.vp?.[c],cp=db.copies?.[c]||1
+  const meta='<div class="catalog-meta">'+(cost!=null&&cost>0?'<span>⚡'+cost+'</span>':'')+(vp!=null&&vp!==0?'<span>★'+vp+'</span>':'')+'<span>×'+cp+'</span></div>'
+  return '<div class="catalog-card">'+button(pic(c,'loading="lazy"'),'inspect('+c+',-1)','card')+'<small>'+esc(cardLabel(c))+'</small>'+meta+'</div>'
+ }).join('')||'<p style="grid-column:1/-1;color:#cbb8de">Ничего не найдено</p>'
 }
 function controls(){
- let buttons=room.host?button(room.paused?'Возобновить':'Пауза','send(&quot;pause&quot;)')+button('Вернуться в лобби','rematch()')+(g.phase==='play'?button('Завершить досрочно','early()'):''):''
+ let hubBtn=room?.roomId?button('В главное меню','backToHub()'):''
+ let buttons=hubBtn+(room.host?button(room.paused?'Возобновить':'Пауза','send(&quot;pause&quot;)')+button('Вернуться в лобби','rematch()')+(g.phase==='play'?button('Завершить досрочно','early()'):''):'')
  let missing=[...room.offline,...room.ignored]
  return buttons+(room.host?missing.map(i=>button('Вернуть · '+esc(room.users[i].name),'recover('+i+')')+(room.offline.includes(i)&&g.phase==='play'?button('Пропускать ходы · '+esc(room.users[i].name),'ignore('+i+')'):'')).join(''):'')
 }
@@ -1036,7 +1260,7 @@ function renderResults(){
  const best=rows.slice().sort((a,b)=>(b.stats?.bestTurn||0)-(a.stats?.bestTurn||0))[0]
  const record=best?.stats?.bestTurn?'<div class="record-line">Больше всего урона за ход · '+esc(best.name)+' · '+best.stats.bestTurn+' урона за ход №'+best.stats.bestRound+'</div>':''
  const content=winnerReason(rows)+record+'<div id="res-content">'+resultsTabHtml(rows,titles)+'</div>'
- const actions=button('Журнал партии','journal()')+button('Сохранить итоги','saveResults()')+(room.host?button('Сыграть ещё раз','rematch()','primary')+button('Новая комната','resetRoom()'):'<span class="chip">Ожидание решения хоста…</span>')
+ const actions=button('Журнал партии','journal()')+button('Сохранить итоги','saveResults()')+(room.roomId?button('В главное меню','goHub()'):'')+(room.host?button('Сыграть ещё раз','rematch()','primary')+(room.roomId?button('Закрыть комнату','closeLobby()'):button('Новая комната','resetRoom()')):'<span class="chip">Ожидание решения хоста…</span>')
  page('Результаты','<div class="results-wrap"><center><h1>Итоги партии</h1><div class="results-meta"><span class="chip">Ходов: <b>'+g.round+'</b></span><span class="chip">Длительность: <b>'+dur+'</b></span><span class="chip">Всего смертей: <b>'+totalDeaths+'</b></span><span class="chip">'+(g.dlc?'Братство конца':'Базовая игра')+'</span></div><div class="results-podium">'+podium+'</div>'+tabs+content+'<div class="res-actions">'+actions+'</div></center></div>')
  if(animFactor())document.querySelectorAll('.pod-col .pts').forEach((el,i)=>{
   const score=parseInt(el.textContent,10)
@@ -2081,11 +2305,28 @@ function dramaticPlay(ev){
 
 async function boot(){
  try{
- db=await (await fetch('/cards')).json()
- document.documentElement.style.setProperty('--art','url("'+src(36426)+'")')
- if(!key){invalid('Открой ссылку из лобби или запусти игру через ярлык.');return}
- await send('state');if(room)remember()
- setInterval(()=>{if((room||lost)&&!busy)send('state')},1100)
+  db=await (await fetch('/cards')).json()
+  document.documentElement.style.setProperty('--art','url("'+src(36426)+'")')
+  if(!key){
+   const reg=await request('register')
+   saveKey(reg.key)
+  }
+  const h=await request('hub')
+  hubData=h
+  if(h.needsProfile){
+   viewMode='welcome';renderWelcome()
+  }else if(activeRoomId&&h.rooms.some(r=>r.id===activeRoomId&&r.isMember)){
+   viewMode='room';await send('state',{roomId:activeRoomId})
+  }else if(h.myRoomId&&h.rooms.some(r=>r.id===h.myRoomId&&r.status==='play')){
+   viewMode='room';setActiveRoom(h.myRoomId);await send('state',{roomId:h.myRoomId})
+  }else{
+   setActiveRoom(null);viewMode='hub';renderHub()
+  }
+  setInterval(()=>{
+   if(busy)return
+   if(viewMode==='room'&&activeRoomId)send('state')
+   else if(viewMode==='hub')refreshHub(true)
+  },1100)
  }catch{banner('Сервер недоступен. Повторяем подключение…');setTimeout(boot,2000)}
 }
 boot()

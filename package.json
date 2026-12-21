@@ -7,9 +7,10 @@
     "start": "node server.js",
     "local": "node server.js --local",
     "build": "node build_quick.js",
-    "test": "node rules.test.js && node scenarios.js && node test.js",
+    "test": "node rules.test.js && node scenarios.js && node test.js && node hub.test.js",
     "test:rules": "node rules.test.js",
     "test:scenarios": "node scenarios.js",
-    "test:sim": "node test.js"
+    "test:sim": "node test.js",
+    "test:hub": "node hub.test.js"
   }
 }

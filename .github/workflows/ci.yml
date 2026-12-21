@@ -21,6 +21,7 @@ jobs:
       - name: Syntax check
         run: |
           node --check engine.js
+          node --check bot.js
           node --check server.js
           node --check client.js
           node --check build_quick.js
@@ -36,3 +37,6 @@ jobs:
 
       - name: Run 240 simulated games
         run: node test.js
+
+      - name: Run bot AI and multi-room hub tests
+        run: node hub.test.js
